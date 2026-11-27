@@ -116,8 +116,8 @@ def review_bundle(directory,data):
     raw={};total=0
     for name,ref in mapping.items():
         require(ref['sha256']==inputs[name],'UI_REASONING_RAW_PIN_CHANGED')
-        value=read_ref(directory,ref);total+=len(value)
-        require(total<=64*1024*1024,'UI_REASONING_RAW_ARCHIVE_TOO_LARGE')
+        value=read_ref(directory,ref,cap=64*1024*1024);total+=len(value)
+        require(total<=128*1024*1024,'UI_REASONING_RAW_ARCHIVE_TOO_LARGE')
         raw[name]=value
     def role(name):return strict_json_loads(raw[data['roles'][name]].decode('utf-8'))
     request=role('request');binding=role('binding');watermark=role('watermark');run=role('run')['snapshot']

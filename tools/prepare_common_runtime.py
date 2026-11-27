@@ -28,9 +28,10 @@ def prepare(export_path,qualification_path,output,*,max_attempts=3):
         return dict(path=path,sha256=hashlib.sha256(raw).hexdigest())
     archive={};total=0
     for i,(name,expected) in enumerate(sorted(inputs.items())):
-        p=Path(name);require(p.is_file() and p.stat().st_size<=32*1024*1024,'bounded source record required')
+        # U4c: a long Galaxy control wrote a 33.7 MiB combat log; still bounded, never unbounded.
+        p=Path(name);require(p.is_file() and p.stat().st_size<=64*1024*1024,'bounded source record required')
         raw=p.read_bytes();total+=len(raw)
-        require(total<=64*1024*1024 and hashlib.sha256(raw).hexdigest()==expected,'raw input changed or too large')
+        require(total<=128*1024*1024 and hashlib.sha256(raw).hexdigest()==expected,'raw input changed or too large')
         archive[name]=save(f'raw/{i:03d}.jsonl' if p.suffix=='.jsonl' else f'raw/{i:03d}.json',raw)
     def one(predicate):
         found=[name for name in inputs if predicate(Path(name))]
