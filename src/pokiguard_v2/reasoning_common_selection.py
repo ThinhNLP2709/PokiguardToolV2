@@ -202,6 +202,10 @@ def galaxy_strategy_allows(config,baseline,proposed):
     if before is None or after is None:return False
     if after.sword_effective>0 or after.known_sword_consumed>0:return False
     if before.safe and not after.safe:return False
+    if baseline.trace.policy_step.startswith('GALAXY_G2_'):
+        # G2 skill damage counts Shield left on the board: never collect more Shield than G2's own tactic.
+        shield=lambda c:sum(e for name,physical,e in c.total_resources if name=='shield')
+        if shield(after)>shield(before):return False
     def progresses(candidate):
         return ((baseline.trace.missing_mana != 0 and candidate.known_mana_gain>0)
             or (baseline.trace.missing_rage != 0 and candidate.known_rage_gain>0))

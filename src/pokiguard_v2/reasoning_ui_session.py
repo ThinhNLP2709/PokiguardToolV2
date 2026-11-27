@@ -150,7 +150,11 @@ class UIReasoningSession:
             if self.stop_event.is_set():
                 collector.stop();bridge.stop();return {}
             self._publish('REASONING','UI_REASONING_READY',force=True)
-            return dict(selection_adapter=bridge,swap_timing_adapter=collector)
+            options=dict(selection_adapter=bridge,swap_timing_adapter=collector)
+            # U4c: Galaxy keeps BASIC's verified per-pet tactics (G1/G2/G3) as the incumbent the
+            # common core must beat; e.g. G2 damage counts Shield left on the board.
+            if self.config.play_style.value=='galaxy':options['galaxy_reasoning']=True
+            return options
         except Exception as exc:
             self._fault('UI_REASONING_SETUP_'+type(exc).__name__);return {}
         finally:self.lock.release()
