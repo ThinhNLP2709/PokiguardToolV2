@@ -2,8 +2,11 @@
 
 No random outcome, mark damage, stun, drain immunity or healing is invented.
 Refund projections only break charging ties; they never make a cast eligible.
+
+Casts are also measured by the observed boss HP drop inside the match. The
+measurement is recorded as evidence only; it changes no decision yet.
 """
-from .galaxy_glank import GlankPlan
+from .galaxy_glank import CastMeasure, GlankPlan, MEASURED_DAMAGE_BOUND
 from .galaxy_profiles import G1_OPTIONS, G3_STAGES, current_profile
 from .state import GemType
 from .boss_threat import state_boss_threat
@@ -16,6 +19,7 @@ class GalaxyCyclePlanner:
         self.source = None
         self.complete_tool_history = False
         self.last_count = 0
+        self.measure = CastMeasure()
 
     def observe(self, state):
         if self.session != state.battle.session_key:
@@ -24,8 +28,11 @@ class GalaxyCyclePlanner:
             self.source = None
             self.complete_tool_history = False
             self.last_count = 0
+            self.measure.reset_match()
         if state.battle.is_first_local_turn is True:
             self.opening_seen = True
+        boss = next((actor for actor in state.opponents if actor.is_boss), None)
+        self.measure.observe(state, boss)
 
     def context(self, state, capability, history):
         self.observe(state)
@@ -86,10 +93,15 @@ class GalaxyCyclePlanner:
         own = state.player
         hp_ratio = own.hp / own.max_hp if own.hp is not None and own.max_hp and own.max_hp > 0 else None
         boss = next((actor for actor in state.opponents if actor.is_boss), None)
+        measured_damage = self.measure.value()
         facts.update(hp_ratio=hp_ratio, mana=own.mana, rage=own.power,
             boss_skill_threat=state_boss_threat(state),
             required_mana=required_mana, required_rage=required_rage,
-            missing_mana=missing_mana, missing_rage=missing_rage)
+            missing_mana=missing_mana, missing_rage=missing_rage,
+            measured_skill_damage=measured_damage,
+            measured_damage_bound=MEASURED_DAMAGE_BOUND if measured_damage is not None else None,
+            measured_casts=len(self.measure.samples),
+            boss_evolve_observed=self.measure.evolved)
 
         def result(action, step, selected=None, **detail):
             return GlankPlan(action, "GALAXY_" + alias + "_" + step, selected, dict(facts, **detail))
@@ -97,6 +109,7 @@ class GalaxyCyclePlanner:
         # Ready G1/G3 keep the successful immediate-cast behavior. No board
         # threshold or guessed future refund is required to authorize it.
         if can_cast:
+            self.measure.fired(state, boss, 1)
             if alias == "G1":
                 return result("pet_skill", "FIRE_FOURTH" if facts["doubled_fourth"] else "FIRE_RANDOM_CARD")
             return result("pet_skill", "FIRE_STAGE_" + str(facts["next_phase"] or "UNKNOWN"))

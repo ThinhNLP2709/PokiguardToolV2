@@ -5,7 +5,7 @@ Con trỏ tiến độ của [plan canonical](opus-reasoning-upgrade-plan.md).
 | Mục | Trạng thái |
 |---|---|
 | Plan canonical | Đã chốt và push (`5c887b77`, 23/11/2026) |
-| Phase hiện tại | **U4c chạy thật**: Mega 10/10, G4 5/5, Galaxy G1+G2+G3 20/20 WIN trên lõi chung (26–28/11) ([báo cáo U4](reports/U4_report.md)). Còn: duyệt 2 chỉnh sửa G2 (Kiếm khi Nộ đầy; one-shot boss hồi-1-lần như Argilpus), đánh giá chất lượng so với BASIC |
+| Phase hiện tại | **U4c chạy thật**: Mega 10/10, G4 5/5, Galaxy G1+G2+G3 20/20 WIN trên lõi chung (26–28/11) ([báo cáo U4](reports/U4_report.md)). Đã sửa G2: đo sát thương skill trong run (`CastMeasure`), one-shot theo số đo, Kiếm khi Nộ đầy+chỉ-thiếu-Mana+boss-đã-tiến-hóa — 674/674 test đạt, chờ verify live (fingerprint đổi → cần hiệu chuẩn lại) |
 | Bàn giao | Điểm chốt 26/11/2026 cho agent/session khác: [HANDOFF_20261126.md](HANDOFF_20261126.md) |
 | Phase trước | U1 + D-U1 (24/11); U2 + D-U2 + L0 2 trận BASIC ([báo cáo U2](reports/U2_report.md), 25/11) |
 | Runtime | U2 thêm trường log + fact boss (đã chạy L0); U4b thêm luật D-U1 sau cờ mặc định tắt. Đã commit, chưa push. Fingerprint source đổi theo từng commit; profile Suy luận chế độ source phải chuẩn bị lại trước khi chạy thật |

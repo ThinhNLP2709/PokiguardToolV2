@@ -70,6 +70,47 @@ Chỉ đọc file, không gọi các hàm này. Disassembly nằm tại
 - Skill tiếp tục là một click, không QTE/phá bàn; mọi đề xuất vẫn đi qua
   fresh state, turn/timer, foreground, input lease và ACK hiện có.
 
+## Đo sát thương trong run (G2 hành vi, G1/G3 chỉ ghi bằng chứng)
+
+Live Argilpus cho thấy hệ số thật ~36.000/Khiên, cao hơn 30.000 trên thẻ, nên
+tool không hard-code ngưỡng mà đo trong chính run (`CastMeasure`):
+
+- Mỗi lần planner chọn `pet_skill` nó ghi `(turn, boss_hp, đơn vị)` làm
+  pending. Boss HP chỉ giảm bởi sát thương của ta; ở trạng thái kế tiếp nếu
+  boss HP giảm, mẫu đo = `drop / đơn_vị` (G2: Khiên hiệu dụng; G1/G3: 1 cast).
+  Regen boss trong khoảng đó chỉ làm drop nhỏ hơn → mỗi mẫu là **cận dưới**,
+  không bao giờ thổi phồng. Dùng `min` các mẫu (tối đa 4) làm hệ số đo.
+- Cast bị từ chối không tạo drop; pending hết hạn sau 3 lượt để không hấp thụ
+  nhầm một drop sau đó. Mẫu đo ghim theo `boss.max_hp` — đổi boss thì xóa,
+  không mang qua boss khác; reset trận không xóa mẫu (đúng nghĩa "trận đầu
+  nhử, trận sau dùng").
+- Boss tiến hóa một lần được phát hiện bằng cú nhảy HP tăng ≥15% max_hp
+  (hoặc ≥50.000 khi max_hp UNKNOWN) trong cùng một trận; hồi nhỏ ~5k không
+  đạt ngưỡng. Cờ này reset mỗi trận.
+
+Hai luật G2 mới dùng số đo (D-U4, user duyệt):
+
+- **`SWORD_RAGE_CAPPED`**: cho phép ăn Kiếm khi đồng thời (i) Nộ đạt
+  `max_power` (pickup Nộ thêm vô ích), (ii) Mana là tài nguyên duy nhất còn
+  thiếu cho skill, (iii) boss đã tiến hóa trong trận này — đẩy boss xuống
+  ngưỡng trước khi tiến hóa chỉ kích hồi 80% nên trường hợp đó vẫn cấm.
+  Ưu tiên tài nguyên thiếu vẫn đứng trước nhánh Kiếm. Nộ UNKNOWN hoặc
+  max_power UNKNOWN không mở nhánh này.
+- **One-shot đo được**: khi `measured_per_shield × Khiên hiệu dụng ≥ boss.hp`
+  hiện tại thì ra skill ngay (`FIRE_MEASURED_KILLSHOT`, vẫn `kill_certified`
+  False — đây là ước lượng cận dưới, không phải chứng nhận kill của server).
+  Nếu chưa đủ: giữ tối đa `KILLSHOT_HOLD_LIMIT = 8` lượt bằng nước
+  `SETUP_KILLSHOT` — cùng máy so sánh floor-khiên-qua-112-reply của
+  SETUP_SHIELDS; hết giới hạn thì `FIRE_KILLSHOT_HOLD_LIMIT`; không còn nước
+  giữ khiên thì `FIRE_KILLSHOT_NO_SAFE_SETUP`. Bảo vệ (`FIRE_PROTECTION`)
+  và khiên-sắp-bị-phá (`FIRE_SHIELDS_AT_RISK`) vẫn đứng trước mọi quyết định
+  giữ. Chưa có mẫu đo (trận nhử, boss không chết bởi cast đầu) thì giữ nguyên
+  chuỗi cũ FIRE_SHIELDS/FIRE_NOMINAL_FINISH/FIRE_WAIT_LIMIT — không nhìn vào
+  số trận cấu hình để quyết có "farm" hay không.
+- G1/G3 cũng ghi `measured_skill_damage`/`measured_casts`/
+  `boss_evolve_observed` vào facts nhưng chưa đổi quyết định nào (G1 random,
+  G3 stage — chờ dữ kiện thêm).
+
 `GalaxyReasoningSession` nối lựa chọn UI đến nhánh chiến thuật nhỏ chạy tại
 các checkpoint policy hiện có. Đây không phải bật common worker thiếu
 calibration: không tạo authority/chứng nhận timing giả, không đổi loader hay

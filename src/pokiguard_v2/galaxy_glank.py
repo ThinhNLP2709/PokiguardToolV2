@@ -4,6 +4,14 @@ The supplied card description declares 30,000 per Shield (without clearing),
 100 Mana returned and 50% mitigation for three turns. Damage modifiers, the
 active mitigation timer and the passive armor timer are not decoded. B15
 ShowGalaxyScanFx sums max(1, Dot.multiplier). Refill is never synthesized.
+
+Live runs showed the real coefficient is higher than the card text, so the
+planner also keeps a measured value: the boss HP drop observed between a cast
+decision and the next state inside the same match. Boss regen inside that
+window only shrinks the drop, so each sample is a lower bound. A large upward
+boss HP jump marks the boss's one-time evolution heal; after that, capped
+Rage that cannot charge the skill (Mana is the only missing cost) may spend
+itself as Sword damage instead of overflowing uselessly.
 """
 from dataclasses import dataclass
 
@@ -17,6 +25,76 @@ from .boss_threat import state_boss_threat
 G2_ELEMENT = "GALAXY_2"
 SHIELD_REFERENCE = 16  # Effective-value reference, not an eligibility/kill threshold.
 NOMINAL_DAMAGE_PER_SHIELD = 30_000
+MEASURED_DAMAGE_BOUND = "BOSS_HP_DROP_LOWER_BOUND"
+MEASURED_SAMPLES_MAX = 4
+# A rejected cast leaves no HP drop; expire its observation window instead of
+# attributing a later drop to it.
+PENDING_CAST_STALE_TURNS = 3
+# One large upward boss HP jump inside a match is the boss's one-time
+# evolution heal (observed ≈80% of max). Routine regen stays far below this.
+BOSS_EVOLVE_JUMP_RATIO = 0.15
+BOSS_EVOLVE_JUMP_ABSOLUTE = 50_000
+# Bounded wait per cast-ready window when chasing a measured one-shot; a boss
+# that cannot be one-shot still gets the cast after this bound.
+KILLSHOT_HOLD_LIMIT = 8
+
+
+class CastMeasure:
+    """Within-run measured skill damage from observed boss HP drops.
+
+    Samples survive across matches of one tool session but stay pinned to one
+    boss body, keyed by observed max HP. A pending cast observation expires
+    after a few turns so a rejected cast never absorbs a later drop. The one-
+    time boss evolution shows up as a large upward HP jump inside a match.
+    """
+
+    def __init__(self):
+        self.signature = None
+        self.samples = []
+        self.pending = None
+        self.prev_hp = None
+        self.evolved = False
+
+    def reset_match(self):
+        self.pending = None
+        self.prev_hp = None
+        self.evolved = False
+
+    def observe(self, state, boss):
+        signature = boss.max_hp if boss is not None and type(boss.max_hp) is int else None
+        if signature is not None and self.signature is not None and signature != self.signature:
+            self.signature = None
+            self.samples = []
+        pending = self.pending
+        if pending is not None:
+            if (boss is not None and type(boss.hp) is int
+                    and boss.hp < pending["boss_hp"] and pending["units"] >= 1):
+                self.signature = signature
+                drop = pending["boss_hp"] - boss.hp
+                self.samples = (self.samples + [drop / pending["units"]])[-MEASURED_SAMPLES_MAX:]
+                self.pending = None
+            elif (type(state.battle.turn_number) is int and type(pending["turn"]) is int
+                    and state.battle.turn_number > pending["turn"] + PENDING_CAST_STALE_TURNS):
+                self.pending = None
+        if boss is not None and type(boss.hp) is int:
+            if type(self.prev_hp) is int and boss.hp > self.prev_hp:
+                floor = (boss.max_hp * BOSS_EVOLVE_JUMP_RATIO
+                         if type(boss.max_hp) is int and boss.max_hp > 0
+                         else BOSS_EVOLVE_JUMP_ABSOLUTE)
+                if boss.hp - self.prev_hp >= floor:
+                    self.evolved = True
+            self.prev_hp = boss.hp
+
+    def fired(self, state, boss, units):
+        self.pending = (
+            dict(turn=state.battle.turn_number, boss_hp=boss.hp, units=units)
+            if boss is not None and type(boss.hp) is int and boss.hp > 0
+                and type(units) in (int, float) and units >= 1
+            else None
+        )
+
+    def value(self):
+        return min(self.samples) if self.samples else None
 
 
 def shield_count(grid):
@@ -40,6 +118,8 @@ class GlankPlanner:
         self.session = None
         self.deferred_turn = None
         self.last_skill_turn = None
+        self.measure = CastMeasure()
+        self.killshot_holds = 0
 
     def decide(self, state, evaluations, *, can_cast, missing_mana, missing_rage,
                protection_ratio, pass_allowed, last_skill_turn=None):
@@ -47,6 +127,8 @@ class GlankPlanner:
             self.session = state.battle.session_key
             self.deferred_turn = None
             self.last_skill_turn = None
+            self.measure.reset_match()
+            self.killshot_holds = 0
         if (type(last_skill_turn) is int
                 and (self.last_skill_turn is None or last_skill_turn > self.last_skill_turn)):
             # Only existing exact-session success history starts a new cycle.
@@ -55,10 +137,24 @@ class GlankPlanner:
         own = state.player
         hp_ratio = own.hp / own.max_hp if own.hp is not None and own.max_hp and own.max_hp > 0 else None
         boss = next((actor for actor in state.opponents if actor.is_boss), None)
+        self.measure.observe(state, boss)
         shields = shield_count(state.board.cells)
         effective_shields = shield_value(state.board.cells)
         boss_threat = state_boss_threat(state)
-        sword_allowed = own.power == 0  # UNKNOWN never means empty.
+        measured_per_shield = self.measure.value()
+        predicted_damage = (measured_per_shield * effective_shields
+                            if measured_per_shield is not None else None)
+        # A capped Rage pool makes further Rage pickups worthless; when Mana is
+        # the only missing skill cost and the boss already spent its one-time
+        # evolution, Sword damage is the only useful conversion left.
+        rage_capped = (type(own.power) is int and type(own.max_power) is int
+                       and own.max_power > 0 and own.power >= own.max_power)
+        sword_allowance = "EMPTY_RAGE" if own.power == 0 else "NONE"
+        if (sword_allowance == "NONE" and rage_capped and self.measure.evolved
+                and type(missing_mana) is int and missing_mana > 0
+                and type(missing_rage) is int and missing_rage <= 0):
+            sword_allowance = "RAGE_CAPPED_MANA_ONLY_MISSING_POST_EVOLVE"
+        sword_allowed = sword_allowance != "NONE"  # UNKNOWN never means empty.
         current_swords = max((move.sword_effective for move in evaluations), default=0)
         nominal_reply = (current_swords * boss.attack
                          if boss is not None and boss.attack is not None else None)
@@ -71,29 +167,50 @@ class GlankPlanner:
             mana_refund_declared=100, damage_reduction_declared=.5,
             reduction_turns_declared=3, active_reduction_remaining="UNKNOWN",
             passive_armor_remaining="UNKNOWN", hp_ratio=hp_ratio, rage=own.power,
-            sword_allowed=sword_allowed, current_sword_effective_max=current_swords,
+            sword_allowed=sword_allowed, sword_allowance=sword_allowance,
+            rage_capped=rage_capped, current_sword_effective_max=current_swords,
             nominal_boss_sword_pressure=nominal_reply, refill_credit=0,
             boss_skill_threat=boss_threat,
+            measured_damage_per_shield=measured_per_shield,
+            measured_damage_bound=MEASURED_DAMAGE_BOUND if measured_per_shield is not None else None,
+            measured_casts=len(self.measure.samples),
+            predicted_skill_damage=int(predicted_damage) if predicted_damage is not None else None,
+            boss_evolve_observed=self.measure.evolved, killshot_holds=self.killshot_holds,
             deferred_source_turn=self.deferred_turn if self.deferred_turn != state.battle.turn_number else None)
 
         def result(action, step, selected=None, **detail):
             return GlankPlan(action, "GALAXY_G2_" + step, selected, dict(facts, **detail))
+
+        def fire(step, **detail):
+            self.killshot_holds = 0
+            self.measure.fired(state, boss, effective_shields)
+            return result("pet_skill", step, **detail)
 
         # Casting now also protects. Never postpone the available defense at
         # low/unknown HP or substantial known Sword pressure for a refill bet.
         needs_defense = (hp_ratio is None or hp_ratio <= .35 or boss_threat['protection_requested']
             or (nominal_reply is not None and own.hp is not None
                 and nominal_reply >= .25 * (own.hp + (own.shield or 0))))
+        killshot_hold = False
         if can_cast:
             if needs_defense:
-                return result("pet_skill", "FIRE_PROTECTION")
-            if effective_shields >= SHIELD_REFERENCE:
-                return result("pet_skill", "FIRE_SHIELDS")
-            if boss is not None and boss.hp is not None and 0 < boss.hp <= facts["nominal_skill_damage"]:
-                return result("pet_skill", "FIRE_NOMINAL_FINISH", kill_certified=False)
-            if (self.deferred_turn is not None and state.battle.turn_number is not None
-                    and state.battle.turn_number > self.deferred_turn):
-                return result("pet_skill", "FIRE_WAIT_LIMIT")
+                return fire("FIRE_PROTECTION")
+            if (predicted_damage is not None and boss is not None
+                    and type(boss.hp) is int and boss.hp > 0):
+                if predicted_damage >= boss.hp:
+                    return fire("FIRE_MEASURED_KILLSHOT", kill_certified=False)
+                if self.killshot_holds >= KILLSHOT_HOLD_LIMIT:
+                    return fire("FIRE_KILLSHOT_HOLD_LIMIT",
+                                killshot_hold_limit=KILLSHOT_HOLD_LIMIT, kill_certified=False)
+                killshot_hold = True
+            if not killshot_hold:
+                if effective_shields >= SHIELD_REFERENCE:
+                    return fire("FIRE_SHIELDS")
+                if boss is not None and boss.hp is not None and 0 < boss.hp <= facts["nominal_skill_damage"]:
+                    return fire("FIRE_NOMINAL_FINISH", kill_certified=False)
+                if (self.deferred_turn is not None and state.battle.turn_number is not None
+                        and state.battle.turn_number > self.deferred_turn):
+                    return fire("FIRE_WAIT_LIMIT")
 
         eligible = tuple(move for move in evaluations if sword_allowed or move.sword_effective == 0)
         safe = tuple(move for move in eligible if move.sword_risk.safe)
@@ -129,8 +246,17 @@ class GlankPlanner:
                     compared.append((min(floors), move))
                 floor, chosen = min(compared, key=lambda item: (-item[0], rank(item[1])))
                 if floor < effective_shields:
-                    return result("pet_skill", "FIRE_SHIELDS_AT_RISK",
-                                  best_known_shield_floor=floor)
+                    return fire("FIRE_SHIELDS_AT_RISK", best_known_shield_floor=floor)
+                if killshot_hold:
+                    self.killshot_holds += 1
+                    return result("swap", "SETUP_KILLSHOT", chosen,
+                        known_shields_after=shield_count(chosen.result),
+                        known_shield_effective_after=shield_value(chosen.result),
+                        shield_floor_after_known_boss_reply=floor,
+                        setup_candidates_examined=len(compared),
+                        waiting="BOUNDED_KILLSHOT_HOLD_NO_REFILL_GAIN_ASSUMED",
+                        killshot_hold_limit=KILLSHOT_HOLD_LIMIT,
+                        killshot_holds=self.killshot_holds)
                 # This is an observed planning deferral, not an input ACK or
                 # evidence that a buff is active. Repeated preflights do not
                 # consume another waiting turn.
@@ -141,7 +267,7 @@ class GlankPlanner:
                     shield_floor_after_known_boss_reply=floor,
                     setup_candidates_examined=len(compared),
                     waiting="AT_MOST_ONE_OBSERVED_LOCAL_TURN_NO_REFILL_GAIN_ASSUMED")
-            return result("pet_skill", "FIRE_NO_SAFE_SETUP")
+            return fire("FIRE_KILLSHOT_NO_SAFE_SETUP" if killshot_hold else "FIRE_NO_SAFE_SETUP")
 
         if not eligible:
             if pass_allowed:
@@ -166,10 +292,13 @@ class GlankPlanner:
                 move.sword_risk.opponent_sword_replies, rank(move)))
             return result("swap", "RESOURCE_RISK_ACCEPTED", chosen)
         # At zero Rage a safe Sword can deny the boss without spending the
-        # next skill's Rage. Resource progress above still has first priority.
+        # next skill's Rage. A capped pool that cannot charge the skill may
+        # spend itself as damage after the boss's one-time evolution. Resource
+        # progress above still has first priority.
         empty_rage_swords = tuple(move for move in safe if sword_allowed and move.sword_effective > 0)
         if empty_rage_swords:
-            return result("swap", "SWORD_EMPTY_RAGE", min(empty_rage_swords, key=lambda move: (
+            step = "SWORD_EMPTY_RAGE" if sword_allowance == "EMPTY_RAGE" else "SWORD_RAGE_CAPPED"
+            return result("swap", step, min(empty_rage_swords, key=lambda move: (
                 -move.sword_effective, rank(move))))
         if safe:
             preserving = tuple(move for move in safe if move.total.cells(GemType.SHIELD) == 0)

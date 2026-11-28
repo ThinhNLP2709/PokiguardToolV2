@@ -170,9 +170,19 @@ Chênh lệch trung bình mỗi nước (Suy luận − BASIC), chỉ các nư�
   (M_6ec1bcec, M_cab17d1e, M_95b93283, M_eeb23fd2, M_099d4aee); các trận one-shot bằng skill đầu
   (≥24 Khiên, ≥850k dmg) thì không thấy hồi. Ngưỡng kích hoạt chính xác: UNKNOWN.
 - Trận M_cab17d1e cho thấy lỗ hổng chiến thuật: Nộ đầy 250 nhưng Mana bị boss hút còn 12 → G2 cấm ăn
-  Kiếm khi Nộ > 0 nên không gây sát thương 11 lượt cuối, đồng thời vẫn ăn Nộ vô ích. Đã báo user;
-  đề xuất: cho ăn Kiếm khi Nộ đầy và chỉ thiếu Mana, hoặc giữ skill đầu để one-shot boss hồi-1-lần
-  (chờ user chốt, chưa sửa).
+  Kiếm khi Nộ > 0 nên không gây sát thương 11 lượt cuối, đồng thời vẫn ăn Nộ vô ích. Đã báo user.
+- **Đã sửa (user duyệt, code + fixture ghim):** `CastMeasure` đo sát thương skill trong chính run —
+  trận/cast đầu "nhử" đo drop HP boss → hệ số thật (G2: per Khiên; G1/G3: per cast, chỉ ghi evidence);
+  mẫu là cận dưới (regen chỉ làm drop nhỏ đi), ghim theo `boss.max_hp`, sống qua các trận của cùng
+  run, không mang qua boss khác. Phát hiện boss tiến hóa 1 lần bằng cú nhảy HP ≥15% max (log Argilpus
+  khớp: hồi ~55% max). Hai luật mới: (a) `SWORD_RAGE_CAPPED` — ăn Kiếm chỉ khi Nộ đạt `max_power` +
+  chỉ thiếu Mana + boss đã tiến hóa trong trận; (b) giữ/skill theo số đo —
+  `FIRE_MEASURED_KILLSHOT` khi hệ số đo × Khiên ≥ HP boss, `SETUP_KILLSHOT` giới hạn 8 lượt,
+  `FIRE_KILLSHOT_HOLD_LIMIT`/`FIRE_KILLSHOT_NO_SAFE_SETUP` khi hết giữ; bảo vệ và
+  khiên-bị-đe-dọa vẫn ưu tiên trước. Không dùng số trận cấu hình làm điều kiện. Fixture
+  `u4_core_20261125.json` cập nhật after_sha256 cho 2 file; 674/674 test đạt (+8 test
+  `test_u4_g2_measured`). Chưa verify live: source đổi → fingerprint cũ hết hạn, cần hiệu chuẩn +
+  chạy lại khi user sẵn sàng. G4/g4 (mega/Shadow Sword) chưa đo dmg tương tự — để sau.
 - Phân tích: `temp/reasoning/u1_bench_20261124/g2_trial_analysis.py` (+ `.json`), artifacts
   `docs/phase5/artifacts/u4c_galaxy_20261128_014240/`.
 
