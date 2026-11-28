@@ -144,24 +144,27 @@ Chênh lệch trung bình mỗi nước (Suy luận − BASIC), chỉ các nư�
   gần bằng phần đã bỏ ra (−4,27, Mana −2,27). Tính hai lượt gần như hòa (tổng ≈ 0, Mana ≈ −0,7). Mẫu nhỏ, có nhiễu;
   chưa sửa cách chấm điểm Galaxy, cần thêm trận Galaxy (G2/G3) để kết luận.
 
-## 3h. G2 (Galaxy Glank) và G3 (Dragon Knight) trên lõi chung — chạy thật (28/11/2026, Argilpus lv170 id 2233, Thần thoại)
+## 3h. G2 (Galaxy Glank), G3 (Dragon Knight) và G1 (Ricky) trên lõi chung — chạy thật (28/11/2026, Argilpus lv170 id 2233, Thần thoại)
 
 - Hiệu chuẩn: 1 trận BASIC (pet thường → G2) trên Argilpus, 25/25 mẫu chấp nhận, 0 lỗi; trước đó 1 lần
   trượt vì file control vượt 32 MiB (đã nâng bound 64 MiB) và 1 trận Mumu 52/52 không dùng được.
-- Cùng phiên Suy luận Galaxy: **G2 chạy 2 đợt × 5 trận, G3 chạy 1 đợt × 5 trận**, tất cả trên lõi chung
-  với incumbent từng pet (`GALAXY_G2_*`/`GALAXY_G3_*`) và gate Khiên riêng của G2.
-- **Kết quả: 15/15 WIN.** G2 lượt 79/35/59/25/51 và 37/53/49/35/31; G3 lượt 57/37/39/29/11.
-  Suy luận quyết 160/280 SWAP (57%), 1 lần đọc > 100 ms/280, 0 lỗi; K4 gạt 694, K6 gạt 49;
-  `GALAXY_STRATEGY_RETAIN_BASIC` 123 lần giữ incumbent.
+- Cùng phiên Suy luận Galaxy: **G2 chạy 2 đợt × 5 trận, G3 và G1 mỗi loại 1 đợt × 5 trận**, tất cả trên
+  lõi chung với incumbent từng pet (`GALAXY_G1_*`/`GALAXY_G2_*`/`GALAXY_G3_*`) và gate Khiên riêng của G2.
+- **Kết quả: 20/20 WIN.** G2 lượt 79/35/59/25/51 và 37/53/49/35/31; G3 lượt 57/37/39/29/11; G1 lượt
+  33/39/19/21/23. Suy luận quyết 195/341 SWAP (57%), 1 lần đọc > 100 ms/341, 0 lỗi; K4 gạt 889,
+  K6 gạt 74; `GALAXY_STRATEGY_RETAIN_BASIC` 149 lần giữ incumbent. Một run 0-trận do F9 (e02111bf) —
+  không trận nào chạy, không ảnh hưởng dữ liệu.
+- G1 và G3 đều kết trận nhanh: mỗi trận đúng 1 lần skill (`FIRE_RANDOM_CARD`/`FIRE_STAGE_1`) và đều
+  giết boss ngay từ 51–71% máu; chưa có trận BASIC G1/G3 cùng boss để so trực tiếp.
 - **Sát thương skill G2 đo được = 36.000 × Khiên hiệu dụng trên bàn** (B15 sum max(1, mult)), khớp cả 8
   lần không kết thúc (lệch tối đa 0,4%) — thực tế gấp ~1,2 lần con số 30.000 trên thẻ. Điểm Khiên lúc
   skill: G2 trung bình ~20,1/18 casts; BASIC 16,7/3 casts (mẫu nhỏ).
 - Khiên bị ăn sau khi tiến hóa thành công: G2 13/89 nước (trong đó phần lớn không có nước an toàn nào
-  không-kiếm không-khiên; 2 nước M1 đổi lấy Mana đang thiếu, đúng ưu tiên thiết kế), G3 6/28
-  (SUPPORT_CYCLE; G3 không phụ thuộc Khiên nên không tính vi phạm). Không nước nào ăn Kiếm khi Nộ > 0.
-  Danh sách ứng viên trong trace đúng bằng `legalMoveCount` 135/135 nên phân loại "bắt buộc" là chính xác.
-- Tiến hóa (xác suất của game, 120 Mana/lần trượt): G2 40 lần thử/10 thành, G3 18/5. G2 trận 1 và 5
-  tiến hóa rất muộn (lượt 49, 45) nên phần lớn trận chạy chiến thuật chung trước-G2.
+  không-kiếm không-khiên; 2 nước M1 đổi lấy Mana đang thiếu, đúng ưu tiên thiết kế), G3 6/28 và G1 4/21
+  (SUPPORT_CYCLE; G1/G3 không phụ thuộc Khiên nên không tính vi phạm). Không nước nào ăn Kiếm khi Nộ > 0.
+  Danh sách ứng viên trong trace đúng bằng `legalMoveCount` nên phân loại "bắt buộc" là chính xác.
+- Tiến hóa (xác suất của game, 120 Mana/lần trượt): G2 40 lần thử/10 thành, G3 18/5, G1 16/5. G2 trận 1
+  và 5 tiến hóa rất muộn (lượt 49, 45) nên phần lớn trận chạy chiến thuật chung trước-G2.
 - **Boss knowledge mới — Argilpus hồi máu một lần mỗi trận về đúng 80%** (970.053/1.212.567) ở lượt boss
   ngay sau khi skill đầu để boss dưới ~35% máu; sau đó chỉ tăng ~5k/lượt. Quan sát ở 5 trận
   (M_6ec1bcec, M_cab17d1e, M_95b93283, M_eeb23fd2, M_099d4aee); các trận one-shot bằng skill đầu
@@ -171,8 +174,7 @@ Chênh lệch trung bình mỗi nước (Suy luận − BASIC), chỉ các nư�
   đề xuất: cho ăn Kiếm khi Nộ đầy và chỉ thiếu Mana, hoặc giữ skill đầu để one-shot boss hồi-1-lần
   (chờ user chốt, chưa sửa).
 - Phân tích: `temp/reasoning/u1_bench_20261124/g2_trial_analysis.py` (+ `.json`), artifacts
-  `docs/phase5/artifacts/u4c_galaxy_20261128_014240/`. Nhận định G3: mỗi trận đúng 1 lần skill
-  `FIRE_STAGE_1` và đều giết boss từ 51–71% máu — đủ nhưng chưa so được với BASIC G3.
+  `docs/phase5/artifacts/u4c_galaxy_20261128_014240/`.
 
 ## 3. Còn lại / cần user
 
