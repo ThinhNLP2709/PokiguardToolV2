@@ -22,7 +22,7 @@ from .reasoning_shadow import _Relay
 from .reasoning_snapshot import FrozenJSON,canonical_json,digest,require
 from .reasoning_warm_runner import WarmIsolatedRunner
 from .pet_skill_shadow import PetSkillCapability
-from .state import GamePhase
+from .state import BattleState,GamePhase
 
 CONTEXT='COMMON_OFFLINE_NATIVE_FAKES'
 
@@ -261,7 +261,8 @@ class CommonSelectionBridge:
                 and 0<=observed_ns<=read_end_ns
                 and read_end_ns-observed_ns<=self.admission.max_read_span_ms*1e6):
             self.observation=(state,config,observed_ns,read_end_ns);reason='ADMITTED'
-        if config.play_style is PlayStyle.GALAXY_SHADOW_SWORD:
+        if (config.play_style is PlayStyle.GALAXY_SHADOW_SWORD and state is not None
+                and type(state.battle) is BattleState):
             if state.battle.session_key!=self._g4_session:
                 self._g4_session=state.battle.session_key;self._g4_measure.reset_match()
             self._g4_measure.observe(state,next((a for a in state.opponents if a.is_boss),None))
@@ -272,6 +273,7 @@ class CommonSelectionBridge:
         if not self.enabled or self.stopped or self.disabled or context!=self.admission.context:return 'SKIPPED'
         if self.last_admission!='ADMITTED' or self.observation is None:return 'NO_OBSERVATION'
         observed_state,observed_config,observed,ended=self.observation
+        if observed_state is None:return 'SOURCE_CHANGED'
         value=self.action_context
         if (value is None or not AutonomousSource.from_state(value[0]).matches(state)
                 or value[1]!=config or value[2]!=baseline
@@ -347,15 +349,17 @@ class CommonSelectionBridge:
         from .board_simulator import evaluate_all_moves
         from .galaxy_shadow_sword import milestone
         move=decision.move;units=sword=0
-        if decision.action is PolicyAction.SWAP and type(move) in (list,tuple) and len(move)==2:
+        if (decision.action is PolicyAction.SWAP and type(move) in (list,tuple)
+                and len(move)==2 and state is not None and state.board is not None):
             first,second=tuple(move[0]),tuple(move[1])
             found=next((m for m in evaluate_all_moves(state.board)
                 if (m.move.first,m.move.second) in ((first,second),(second,first))),None)
             if found is not None:
                 units,sword=found.total.total_effective,found.sword_effective
         tier=milestone(units)
-        self._g4_measure.fired(state,next((a for a in state.opponents if a.is_boss),None),
-            units if tier else 0,sword=sword if tier else 0,tier=tier or None)
+        if state is not None and type(state.battle) is BattleState:
+            self._g4_measure.fired(state,next((a for a in state.opponents if a.is_boss),None),
+                units if tier else 0,sword=sword if tier else 0,tier=tier or None)
 
     def revalidate(self,receipt,state,baseline,config,*,now_ns,input_allowed,context,final=False,final_remaining_seconds=None):
         reason=self._reason(receipt,state,baseline,config,now_ns,input_allowed,context,final,final_remaining_seconds)

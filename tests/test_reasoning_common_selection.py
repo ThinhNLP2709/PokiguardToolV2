@@ -140,6 +140,28 @@ class CommonSelectionTests(unittest.TestCase):
             self.assertIs(base,selected.decision);self.assertIsNone(selected.receipt)
         finally:self.assertTrue(bridge.close())
 
+    def test_g4_observe_survives_non_combat_polls(self):
+        # Non-combat polls reach observe() with state=None every frame, and
+        # observe_common_safely disables the whole bridge on any exception, so
+        # the G4 measure hook must never touch a missing battle or board.
+        from pokiguard_v2.basic_policy import PlayStyle
+        from pokiguard_v2.reasoning_common_selection import observe_common_safely,await_common_safely
+        value=fixture();state,config,base,*_=value
+        g4=replace(config,play_style=PlayStyle.GALAXY_SHADOW_SWORD)
+        bridge=CommonSelectionBridge(admission=admission(g4),diagnostics=MemorySink(),enabled=True)
+        try:
+            now=time.perf_counter_ns()
+            self.assertTrue(observe_common_safely(bridge,None,g4,observed_ns=now,read_end_ns=now,context=CONTEXT))
+            self.assertFalse(bridge.disabled)
+            self.assertEqual('SOURCE_CHANGED',await_common_safely(bridge,state,base,g4,
+                context=CONTEXT,stop_requested=lambda:False))
+            self.assertFalse(bridge.disabled)
+            self.assertTrue(observe_common_safely(bridge,state,g4,observed_ns=now,read_end_ns=now,context=CONTEXT))
+            self.assertFalse(bridge.disabled)
+            bridge._g4_sent(replace(base,move=None),None)
+            self.assertFalse(bridge.disabled)
+        finally:self.assertTrue(bridge.close())
+
 
 class CommonControllerTests(unittest.TestCase):
     def test_actual_controller_preserves_existing_read_input_ack_sequence(self):
