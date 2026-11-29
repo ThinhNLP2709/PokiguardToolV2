@@ -293,6 +293,14 @@ def _profile_trial_rules(paths,authority,key='d_u1_rules'):
     except Exception:return False
 
 
+def _self_timing_allowed(config,exc):
+    """E4 only replaces a missing calibration for solo common styles on the measured transport."""
+    from .reasoning_common_native import transport_reason
+    from .reasoning_self_timing import STYLES
+    return (str(exc)=='UI_REASONING_COMMON_CALIBRATION_REQUIRED' and config.play_style.value in STYLES
+        and config.game_mode.value=='solo' and transport_reason(config) is None)
+
+
 def create_ui_reasoning_session(config,*,paths,game_executable,directory,observer,profile_loader=None):
     if not config.ai.reasoning_enabled:return None
     from .reasoning_ui_scope import ui_reasoning_intent_reason
@@ -307,6 +315,11 @@ def create_ui_reasoning_session(config,*,paths,game_executable,directory,observe
         try:
             authority=(profile_loader or load_session_authority)(config,paths=paths,game_executable=game_executable)
         except Exception as exc:
+            if profile_loader is None and _self_timing_allowed(config,exc):
+                # U8 E4: no calibrated profile (always so in the EXE) -> measure match 1, then admit.
+                from .reasoning_self_timing import SelfTimedReasoningSession
+                return SelfTimedReasoningSession(config,paths=paths,game_executable=game_executable,
+                    directory=directory,observer=observer)
             if not galaxy or profile_loader is not None:raise
             # A broken/stale Galaxy or G4 common profile still runs the per-pet
             # tactics (G2 killshot, G4 measured kill-trigger) instead of BASIC.
