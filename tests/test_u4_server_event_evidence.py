@@ -29,6 +29,15 @@ class ProjectionTests(unittest.TestCase):
         self.assertNotIn('AnhLaConChimXinh666', json.dumps(record))
         self.assertFalse(record['damage_prediction']); self.assertFalse(record['input_authority'])
 
+    def test_account_names_used_as_keys_are_hashed(self):
+        turn_end = dict(type='MATCH_TURN_END', matchId='M_1', matchPayload=dict(srvSeq=5, bossHp=4497167,
+            playersStateDelta={'AnhLaConChimXinh666': dict(hp=279513, attack=4621, critRate=8)}))
+        record = project_server_event(turn_end, expected_match_id='M_1', raw_sha256='a' * 64).to_dict()
+        self.assertNotIn('AnhLaConChimXinh666', json.dumps(record))
+        (player,) = record['evidence']['payload']['playersStateDelta'].values()
+        self.assertEqual(279513, player['hp']); self.assertEqual(8, player['critRate'])
+        self.assertEqual(4497167, record['evidence']['payload']['bossHp'])
+
     def test_other_types_or_matches_are_not_projected(self):
         self.assertIsNone(project_server_event(envelope('MATCH_MOVE_RES'), expected_match_id='M_1', raw_sha256='a'))
         self.assertIsNone(project_server_event(envelope(), expected_match_id='M_2', raw_sha256='a'))

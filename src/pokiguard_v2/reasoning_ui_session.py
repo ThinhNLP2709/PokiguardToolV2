@@ -49,6 +49,7 @@ class UIReasoningSession:
     def __init__(self,config,authority,*,directory,observer,bridge_factory=None,sink_factory=None):
         self.config=config;self.authority=authority;self.directory=Path(directory);self.observer=observer
         self.d_u1_rules=False  # U4 trial switch; set only from the loaded profile's own digest-bound key
+        self.u5_rules=False  # U5 trial switch, same digest-bound rule
         self.intent=FrozenAIIntent.freeze(config);self.run_id=uuid.uuid4().hex
         self.bridge_factory=bridge_factory;self.sink_factory=sink_factory
         self.lock=threading.Lock();self.stop_event=threading.Event();self.closed=threading.Event()
@@ -155,6 +156,7 @@ class UIReasoningSession:
                     name=getattr(self.config,'normalized_boss_name',None) or None,island=None,level=None,
                     source='PINNED_FARM_TARGET_CONFIG')
                 if self.d_u1_rules is True:extra['d_u1_rules']=True
+                if self.u5_rules is True:extra['u5_rules']=True
             bridge=factory(enabled=True,authority=self.authority,
                 verified_build_sha256=self.authority.game_build_sha256,diagnostics=self.sink,
                 run_id=combat_run_id,warm_worker=True,decision_budget=True,**extra)
@@ -280,14 +282,14 @@ def _common_profile_for_style(paths,style):
     except Exception:return False
 
 
-def _profile_trial_rules(paths,authority):
-    """U4 trial: the loaded common profile's `d_u1_rules`, bound to the authority digest; else off."""
+def _profile_trial_rules(paths,authority,key='d_u1_rules'):
+    """Trial switches (`d_u1_rules`, `u5_rules`) of the loaded common profile, bound to the authority digest."""
     from .reasoning_common_native import CommonNativeAuthority,profile_path
     from .reasoning_snapshot import digest,strict_json_loads
     if type(authority) is not CommonNativeAuthority:return False
     try:
         data=strict_json_loads(profile_path(paths).read_text('utf-8'))
-        return data.get('d_u1_rules') is True and digest(data)==authority.calibration_sha256
+        return data.get(key) is True and digest(data)==authority.calibration_sha256
     except Exception:return False
 
 
@@ -313,6 +315,7 @@ def create_ui_reasoning_session(config,*,paths,game_executable,directory,observe
             return GalaxyReasoningSession(config,directory=directory,observer=observer,fallback_reason=failure)
         session=UIReasoningSession(config,authority,directory=directory,observer=observer)
         session.d_u1_rules=_profile_trial_rules(paths,authority)
+        session.u5_rules=_profile_trial_rules(paths,authority,'u5_rules')
         return session
     except Exception as exc:
         reason=str(exc) if str(exc).startswith('UI_REASONING_') else 'UI_REASONING_PROFILE_'+type(exc).__name__

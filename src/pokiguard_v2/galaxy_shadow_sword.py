@@ -93,8 +93,14 @@ def _future(move, budget):
 
 def plan_g4(state, moves, *, reasoning=False, budget_ms=150, clock=time.perf_counter_ns,
             passive_active=True, evolution_pending=False, evolution_mana_cost=None, evolved=False,
-            measured=None):
-    """Always return an existing legal swap when one exists, even if risky."""
+            measured=None, boss_turn_rules=False, boss_tier=None):
+    """Always return an existing legal swap when one exists, even if risky.
+
+    `boss_turn_rules` (U5, default off) adds the next-boss-turn card threat: a
+    boss card that could kill us raises protection pressure (a certified kill
+    still comes first) and is recorded as evidence. `boss_tier` is the declared
+    island tier from boss knowledge, or None when unknown.
+    """
     if (type(reasoning) is not bool or type(passive_active) is not bool
             or type(evolution_pending) is not bool or type(evolved) is not bool
             or type(budget_ms) is not int or not 1 <= budget_ms <= 250):
@@ -150,6 +156,15 @@ def plan_g4(state, moves, *, reasoning=False, budget_ms=150, clock=time.perf_cou
     early_protection = bool(reasoning and not evolved)
     if early_protection:
         pressure = pressure or boss_threat['protection_requested']
+    card = None
+    if boss_turn_rules is True and reasoning:
+        from .reasoning_effects import card_threat
+        card = card_threat(dict(mana=getattr(boss, 'mana', None), max_mana=getattr(boss, 'max_mana', None),
+                rage=getattr(boss, 'power', None), attack=getattr(boss, 'attack', None),
+                shield=getattr(boss, 'shield', None)),
+            dict(hp=hp, shield=getattr(own, 'shield', None)), tier=boss_tier)
+        # S02: a possible lethal boss card asks for protection unless we kill first.
+        pressure = pressure or card['lethal'] == 'LETHAL_POSSIBLE'
     mana = getattr(own, 'mana', None)
     cost_known = type(evolution_mana_cost) is int and evolution_mana_cost > 0
     balance_known = type(mana) is int and mana >= 0
@@ -283,6 +298,7 @@ def plan_g4(state, moves, *, reasoning=False, budget_ms=150, clock=time.perf_cou
         pressure_proxy=pressure, pressure_is_lethality_proof=False,
         **({'early_protection_allowed': False} if reasoning and evolved else {}),
         boss_skill_threat=boss_threat, selected_protection_proxy=protection(selected),
+        **({'boss_card_threat': card} if card is not None else {}),
         protection_amounts_and_drain_target='UNKNOWN_NOT_SURVIVAL_OR_CAST_PREVENTION',
         low_boss_hp_bonus='DECLARED_OPPORTUNITY_NOT_A_DAMAGE_FORMULA' if boss_hp is not None and boss_hp < 1 else 'UNKNOWN_OR_NOT_ACTIVE',
         boss_reply_sword_max=selected.sword_risk.opponent_sword_reply_effective_max,

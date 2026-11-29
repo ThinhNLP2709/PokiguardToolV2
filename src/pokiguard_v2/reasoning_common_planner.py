@@ -500,7 +500,8 @@ def _g4_choice(problem,facts,clock):
     def actor(data,boss=False):
         data=data if type(data) is dict else {}
         return SimpleNamespace(is_boss=boss,hp=data.get('hp'),max_hp=data.get('max_hp'),mana=data.get('mana'),
-            max_mana=data.get('max_mana'),power=data.get('rage'),max_power=data.get('max_rage'),shield=data.get('shield'))
+            max_mana=data.get('max_mana'),power=data.get('rage'),max_power=data.get('max_rage'),shield=data.get('shield'),
+            attack=data.get('attack'))
     state=SimpleNamespace(player=actor(facts.get('self')),opponents=(actor(facts.get('opponent'),True),))
     evolution=facts.get('evolution') if type(facts.get('evolution')) is dict else {}
     evolved=evolution.get('evolved') is True
@@ -510,11 +511,19 @@ def _g4_choice(problem,facts,clock):
     plan=plan_g4(state,evaluate_all_moves(board),reasoning=True,budget_ms=150,clock=clock,
         passive_active=problem.intent.settings.plain().get('main_pet')=='galaxy' or evolved,
         evolution_pending=pending,evolution_mana_cost=evolution.get('mana_cost') if pending else None,evolved=evolved,
-        measured=facts.get('g4_measured'))
+        measured=facts.get('g4_measured'),boss_turn_rules=facts.get('u5_rules') is True,
+        boss_tier=_declared_tier(facts))
     diag=dict(g4_step=plan.step,g4_source='PLAN_G4_REASONING_ON_COMMON_FACTS')
     if plan.selected is None:return None,diag
     first,second=plan.selected.move.first,plan.selected.move.second
     return Action.from_dict(dict(family='swap',move=[list(first),list(second)],card_source=None)),diag
+
+
+def _declared_tier(facts):
+    """Declared island tier frozen into the U5 threat evidence by build_problem, or None (UNKNOWN)."""
+    threat=facts.get('boss_card_threat')
+    tier=threat.get('tier') if type(threat) is dict else None
+    return tier if type(tier) is str else None
 
 
 def _evolution_need(facts):

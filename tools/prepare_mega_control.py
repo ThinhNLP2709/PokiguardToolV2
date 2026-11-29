@@ -63,7 +63,7 @@ def prepare_control(preferences,output,*,game,boss_id,boss_name,prior_basic_fall
 
 
 def prepare_reasoning_run(export,qualification,output,*,attempt_cap,operator_authorization,d_u1_rules=False,
-        play_style=None):
+        play_style=None,u5_rules=False):
     """The explicit new run limit is independent of the measured BASIC cap."""
     require(type(attempt_cap) is int and 1<=attempt_cap<=5,'explicit reasoning attempt cap 1..5 required')
     require(type(operator_authorization) is str and bool(operator_authorization.strip()),'operator authorization required')
@@ -74,6 +74,7 @@ def prepare_reasoning_run(export,qualification,output,*,attempt_cap,operator_aut
     data.update(max_attempts=attempt_cap,operator_authorization=operator_authorization,
         attempt_limit_scope='NEW_OPERATOR_REQUEST_NOT_OLD_CONTROL_CLAIM',live_acceptance=False)
     if d_u1_rules is True:data['d_u1_rules']=True  # U4 trial: D-U1 rules for this run only
+    if u5_rules is True:data['u5_rules']=True  # U5 trial: boss-turn card threat for this run only
     if type(play_style) is str:data['play_style']=play_style  # U4c: Galaxy/G4 routing needs the exact style
     path.write_text(json.dumps(data,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
     from pokiguard_v2.reasoning_common_native import review_bundle

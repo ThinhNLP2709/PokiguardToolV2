@@ -23,6 +23,8 @@ MAX_KEYS = 48
 MAX_DEPTH = 4
 MAX_TYPES_PER_MATCH = 32
 _LABEL = re.compile(r'[A-Z][A-Z0-9_]{0,47}')
+# Maps keyed by account name (live MATCH_TURN_END: playersStateDelta{<username>: {...}}).
+IDENTITY_MAPS = frozenset(('playersStateDelta', 'playersState', 'players'))
 
 
 def _scalar(value):
@@ -38,12 +40,18 @@ def _scalar(value):
     return dict(kind=type(value).__name__)
 
 
-def _project(value, depth=0):
+def _key(key, identity):
+    text = str(key)
+    return ('sha256:' + hashlib.sha256(text.encode('utf-8')).hexdigest()[:16]) if identity else text[:48]
+
+
+def _project(value, depth=0, identity=False):
     if type(value) is dict:
         if depth >= MAX_DEPTH:
             return dict(kind='dict', keys=len(value))
         keys = sorted(value, key=str)
-        out = {str(key)[:48]: _project(value[key], depth + 1) for key in keys[:MAX_KEYS]}
+        out = {_key(key, identity): _project(value[key], depth + 1, str(key) in IDENTITY_MAPS)
+               for key in keys[:MAX_KEYS]}
         if len(keys) > MAX_KEYS:
             out['_truncated_keys'] = len(keys) - MAX_KEYS
         return out
