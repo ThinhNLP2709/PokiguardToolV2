@@ -5,7 +5,7 @@ Con trỏ tiến độ của [plan canonical](opus-reasoning-upgrade-plan.md).
 | Mục | Trạng thái |
 |---|---|
 | Plan canonical | Đã chốt và push (`5c887b77`, 23/11/2026) |
-| Phase hiện tại | **U4c chạy thật**: Mega 10/10, G4 5/5, Galaxy G1+G2+G3 20/20 WIN trên lõi chung (26–28/11) ([báo cáo U4](reports/U4_report.md)). Đã sửa G2: đo sát thương skill trong run (`CastMeasure`), one-shot theo số đo, Kiếm khi Nộ đầy+chỉ-thiếu-Mana+boss-đã-tiến-hóa — 674/674 test đạt, chờ verify live (fingerprint đổi → cần hiệu chuẩn lại) |
+| Phase hiện tại | **U4c xong live; U5/U6/U8-E4 offline xong (30/11)**: G4 đo-sát-thương 5/5 + 5/5 WIN trên Mumu; kill-trigger chứng nhận chặt (min cả run, HP+Khiên, ≥2 mẫu, kill trước bảo vệ); Galaxy/G4 rơi về chiến thuật riêng; thu `MATCH_TURN_END`/`MATCH_BOSS_ACTION`; U5 khoảng §4.3 + đe dọa Chưởng (công tắc `u5_rules`); D-U6; E4 tự đo thời gian cho bản EXE (chờ live). Gate 742/742 ([báo cáo U4 §3l](reports/U4_report.md)) |
 | Bàn giao | Điểm chốt 26/11/2026 cho agent/session khác: [HANDOFF_20261126.md](HANDOFF_20261126.md) |
 | Phase trước | U1 + D-U1 (24/11); U2 + D-U2 + L0 2 trận BASIC ([báo cáo U2](reports/U2_report.md), 25/11) |
 | Runtime | U2 thêm trường log + fact boss (đã chạy L0); U4b thêm luật D-U1 sau cờ mặc định tắt. Đã commit, chưa push. Fingerprint source đổi theo từng commit; profile Suy luận chế độ source phải chuẩn bị lại trước khi chạy thật |

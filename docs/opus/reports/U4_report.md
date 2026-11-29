@@ -263,6 +263,35 @@ Chênh lệch trung bình mỗi nước (Suy luận − BASIC), chỉ các nư�
   Galaxy, passive mở từ lượt 1 → nhiều trigger để đo); boss gần Argilpus để mẫu tier cao có thể
   chạm kill. Match 1 "nhử" tích mẫu, từ match 2 có thể `MEASURED_KILLTRIGGER` khi đủ chứng cứ.
 
+## 3l. G4 đo-sát-thương chạy thật và rà soát Suy luận (29–30/11/2026)
+
+- **Run `e9bfeef2` (Mumu lv350, id 2526, Đảo Liên Minh; lõi chung, fingerprint `0cb744e7`): 5/5 WIN.**
+  `galaxyReasoningEnabled` đúng cả 5 trận sau 2 bản sửa: `2a38fb7c` (G4 qua lõi chung không bật đo) và
+  `c0769375` (hook G4 trong `observe()` gặp `state=None` ở poll ngoài trận → `COMMON_OBSERVATION_EXCEPTION` →
+  cả phiên rơi về BASIC; trận thua trước đó do vậy). 12 lần đo theo tier; `MEASURED_KILLTRIGGER` ở trận 2 và 5.
+- **Rà soát tìm 4 lỗ hổng kill-trigger, đã sửa (`3c6ed80d`):** cận dưới là min 4 mẫu gần nhất (tier 9 dao động
+  870k → 1,09M) → nay min cả run; bỏ qua Khiên boss → nay HP + Khiên (log BLOCK trước DAMAGE); bảo vệ/hồi máu ghi
+  đè kill (trận 3 lượt 27) → kill chứng nhận được đi trước; chỉ xét nhóm ít Kiếm nhất → xét mọi nước. G4 cần ≥ 2
+  mẫu của đúng tier (user chốt: không suy tier cao ≥ tier thấp). G2 killshot cũng so HP + Khiên.
+- **Độ bền:** Galaxy/G4 khi lõi chung lỗi hoặc hồ sơ không dùng được thì chạy chiến thuật riêng từng pet thay vì
+  BASIC; lỗi `COMMON_*`/`SELECTOR_EXCEPTION` ghi tên exception và frame.
+- **Run `fb597d8a` (cùng boss, hồ sơ cũ cố ý lệch fingerprint → đường dự phòng): 5/5 WIN**, lượt 13/13/24/18/8,
+  trạng thái `UI_REASONING_G4_PER_PET_FALLBACK`, `MEASURED_KILLTRIGGER` ×3 (trận 5: HP 954.851 + Khiên 6.435).
+- **Thu tin server (`1388d2db`, user cho phép, không đọc thêm bộ nhớ):** `MATCH_TURN_END` mỗi lượt có trạng
+  thái server (HP/Mana/Nộ/Khiên boss, chỉ số người chơi, `critRate` 8); `MATCH_BOSS_ACTION`
+  (`CARD_ATTACK`, `enraged`) đến đầu lượt boss, trước MOVE_RES của boss.
+- **Thẻ Chưởng (user khai báo):** sát thương đúng 4 × công (10.096) và ×1,3 khi Nộ ≥ 100 (13.125), 7/7 lần;
+  không bao giờ tung khi Mana < 160 (41/41 lượt boss), nhưng đủ 160 cũng chỉ tung 7/17 lượt → mối đe dọa
+  "có thể", không chắc chắn. Cú 154.440 làm thua trước đó là Kiếm (12 Kiếm, FULL_POWER), không phải Chưởng.
+- **U5 (`0fbbd28d`, mặc định tắt, công tắc `u5_rules` trong hồ sơ):** `reasoning_effects.py` (khoảng §4.3, lớp
+  chặn của Hút, mối đe dọa Chưởng); G4 trên lõi chung tăng áp lực bảo vệ khi Chưởng có thể giết, kill vẫn trước.
+- **U6 (`360f9595`, D-U6):** G2 chỉ giữ skill khi không có Chưởng có thể giết; G4 hoãn tiến hóa khi có kill
+  chứng nhận trong lượt (chỉ Suy luận).
+- **U8 E4 (`784ccc0a`):** không có hồ sơ (luôn vậy ở bản EXE) → trận 1 BASIC tự đo thời gian, đủ ≥ 8 nước sạch thì
+  các trận sau dùng lõi chung với authority chỉ cho run đó; áp cho Đơn giản/Cẩn thận/Mega, solo. Chờ live.
+- **Công cụ:** `tools/reasoning_session.py` (calibrate/install/launch). Gate 742/742; 23 module ngoài gate vẫn
+  đúng 104 lỗi cũ có từ trước 23/11.
+
 ## 3. Còn lại / cần user
 
 - **U4c (offline, làm tiếp):** schema `common_problem.v2` đọc được v1; đưa G4 (`galaxy_shadow_sword`) vào lõi chung

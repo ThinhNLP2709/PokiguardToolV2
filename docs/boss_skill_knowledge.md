@@ -21,6 +21,14 @@ chung của bộ Suy luận, áp dụng qua `boss_threat.py`, không là đặc 
 - Snapshot hiện tại chưa có định danh đảo/kỹ năng/cooldown của boss. Không
   đoán boss đang ở đảo nào từ HP, cấp hoặc tên. `current_boss_scope=UNKNOWN`.
 
+## Thẻ Chưởng của boss (user khai báo 29/11/2026, log khớp)
+
+Boss dưới Đảo Cổ Đại không có thẻ skill nhưng có Thẻ Chưởng mặc định: tốn 160 Mana, đánh người chơi máu
+thấp nhất bằng 4 × công; đủ 100 Nộ thì ×1,3 và trừ 100 Nộ. Log Mumu (công 2.524): 7/7 lần trúng đúng 10.096
+hoặc 13.125; 0/41 lượt boss tung khi Mana < 160; chỉ 7/17 lượt có Mana ≥ 160 là tung. Tin `MATCH_BOSS_ACTION`
+(`CARD_ATTACK`) đến đầu lượt boss, trước nước swap của boss. Code: `reasoning_effects.card_threat` coi đây là
+mối đe dọa có thể (không chắc, không xác suất). Cú FULL_POWER lớn nhất (154.440) là đòn Kiếm, không phải thẻ.
+
 ## Khiên boss và Hút (quan sát U2, 24/11/2026)
 
 Boss còn Khiên thì Hút không lấy được tài nguyên, trừ khi trong cùng nước boss đã bị đánh trước
