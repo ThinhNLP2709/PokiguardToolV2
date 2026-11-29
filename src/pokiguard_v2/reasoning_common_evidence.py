@@ -226,6 +226,17 @@ def build_problem(value,*,run_id,generation,observed_ns,read_end_ns,demon_geomet
         provenance='EXISTING_STATE_AND_OWNER_PACKET_ONLY_NO_EXTRA_READ')
     if seal_type is not None:
         facts['mega_seal_type'] = seal_type
+    if config.play_style is PlayStyle.GALAXY_SHADOW_SWORD:
+        # Read-only view of the live route's shared per-tier HP-drop samples so
+        # the worker and the host revalidation plan from identical evidence.
+        from .galaxy_glank import CastMeasure
+        from .galaxy_shadow_sword import G4_MEASURE_KEY
+        measure = CastMeasure.shared(G4_MEASURE_KEY)
+        facts['g4_measured'] = dict(
+            per_tier={str(t): v for t, v in measure.tier_values().items()},
+            casts=measure.cast_count(), evolved=measure.evolved,
+            contaminated=measure.contaminated,
+            bound='BOSS_HP_DROP_LOWER_BOUND_ZERO_SWORD_TRIGGER_ONLY')
     if d_u1_rules is True:
         facts['d_u1_rules'] = True  # absent when off: old facts and snapshot ids stay identical
     board=tuple(tuple((c.gem.value,c.multiplier) for c in row) for row in state.board.cells)

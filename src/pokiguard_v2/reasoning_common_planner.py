@@ -509,7 +509,8 @@ def _g4_choice(problem,facts,clock):
         for r,row in enumerate(problem.board)))
     plan=plan_g4(state,evaluate_all_moves(board),reasoning=True,budget_ms=150,clock=clock,
         passive_active=problem.intent.settings.plain().get('main_pet')=='galaxy' or evolved,
-        evolution_pending=pending,evolution_mana_cost=evolution.get('mana_cost') if pending else None,evolved=evolved)
+        evolution_pending=pending,evolution_mana_cost=evolution.get('mana_cost') if pending else None,evolved=evolved,
+        measured=facts.get('g4_measured'))
     diag=dict(g4_step=plan.step,g4_source='PLAN_G4_REASONING_ON_COMMON_FACTS')
     if plan.selected is None:return None,diag
     first,second=plan.selected.move.first,plan.selected.move.second

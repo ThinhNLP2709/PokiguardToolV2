@@ -73,6 +73,8 @@ class CastMeasure:
     def __init__(self):
         self.signature = None
         self.samples = []
+        self.tier_samples = {}
+        self.contaminated = 0
         self.pending = None
         self.prev_hp = None
         self.evolved = False
@@ -87,13 +89,24 @@ class CastMeasure:
         if signature is not None and self.signature is not None and signature != self.signature:
             self.signature = None
             self.samples = []
+            self.tier_samples = {}
         pending = self.pending
         if pending is not None:
             if (boss is not None and type(boss.hp) is int
                     and boss.hp < pending["boss_hp"] and pending["units"] >= 1):
                 self.signature = signature
                 drop = pending["boss_hp"] - boss.hp
-                self.samples = (self.samples + [drop / pending["units"]])[-MEASURED_SAMPLES_MAX:]
+                if pending.get("sword"):
+                    # The same move's collected Swords also hit the boss; the
+                    # drop mixes passive damage with unknown Sword damage, so
+                    # it cannot certify either component.
+                    self.contaminated += 1
+                elif type(pending.get("tier")) is int:
+                    samples = self.tier_samples.setdefault(pending["tier"], [])
+                    samples.append(drop)
+                    del samples[:-MEASURED_SAMPLES_MAX]
+                else:
+                    self.samples = (self.samples + [drop / pending["units"]])[-MEASURED_SAMPLES_MAX:]
                 self.pending = None
             elif (type(state.battle.turn_number) is int and type(pending["turn"]) is int
                     and state.battle.turn_number > pending["turn"] + PENDING_CAST_STALE_TURNS):
@@ -109,11 +122,19 @@ class CastMeasure:
                         if max_hp is not None else rise >= BOSS_EVOLVE_JUMP_ABSOLUTE)
                 if restored or huge:
                     self.evolved = True
+                    # The restoration makes any in-flight drop ambiguous: the
+                    # next drop below the old pending HP would count healed HP
+                    # as damage and inflate the sample.
+                    self.pending = None
             self.prev_hp = boss.hp
 
-    def fired(self, state, boss, units):
+    def fired(self, state, boss, units, *, sword=0, tier=None):
+        # units < 1 records "a non-triggering action was sent" so a stale
+        # pending record from a superseded proposal cannot misattribute a
+        # later HP drop to a trigger that was never sent.
         self.pending = (
-            dict(turn=state.battle.turn_number, boss_hp=boss.hp, units=units)
+            dict(turn=state.battle.turn_number, boss_hp=boss.hp, units=units,
+                 sword=sword, tier=tier)
             if boss is not None and type(boss.hp) is int and boss.hp > 0
                 and type(units) in (int, float) and units >= 1
             else None
@@ -121,6 +142,18 @@ class CastMeasure:
 
     def value(self):
         return min(self.samples) if self.samples else None
+
+    def value_for(self, tier):
+        samples = self.tier_samples.get(tier) if type(tier) is int else None
+        return min(samples) if samples else None
+
+    def tier_values(self):
+        return {tier: min(samples) for tier, samples in self.tier_samples.items()
+                if samples}
+
+    def cast_count(self):
+        return len(self.samples) + sum(
+            len(samples) for samples in self.tier_samples.values())
 
 
 def shield_count(grid):

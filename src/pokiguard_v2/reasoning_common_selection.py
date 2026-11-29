@@ -235,6 +235,9 @@ class CommonSelectionBridge:
         self.last_admission=None;self.preparation_reason=None;self.cleanup_ok=None;self.log_pending=None
         self.lock=threading.Lock();self.wake=threading.Event();self.shutdown=threading.Event();self.result_ready=threading.Event()
         self.budget_receipts=deque(maxlen=64);self.counts=Counter();self.bridge_counts=self.counts;self.sequence=0
+        from .galaxy_glank import CastMeasure
+        from .galaxy_shadow_sword import G4_MEASURE_KEY
+        self._g4_measure=CastMeasure.shared(G4_MEASURE_KEY);self._g4_session=None
         self.thread=threading.Thread(target=self._serve,name='reasoning-common-owner',daemon=True);self.thread.start()
 
     def controller_context(self,*,target_pid,shared_runtime):
@@ -258,6 +261,10 @@ class CommonSelectionBridge:
                 and 0<=observed_ns<=read_end_ns
                 and read_end_ns-observed_ns<=self.admission.max_read_span_ms*1e6):
             self.observation=(state,config,observed_ns,read_end_ns);reason='ADMITTED'
+        if config.play_style is PlayStyle.GALAXY_SHADOW_SWORD:
+            if state.battle.session_key!=self._g4_session:
+                self._g4_session=state.battle.session_key;self._g4_measure.reset_match()
+            self._g4_measure.observe(state,next((a for a in state.opponents if a.is_boss),None))
         self.last_admission=reason
         return reason=='ADMITTED'
 
@@ -329,7 +336,26 @@ class CommonSelectionBridge:
         if action is not None and guard is not None and guard(decision) is not False:
             self._record('EXISTING_POLICY_GUARD_RETAIN_BASIC','ROOT',now_ns)
             return Selection(baseline,reason='EXISTING_POLICY_GUARD_RETAIN_BASIC')
+        if config.play_style is PlayStyle.GALAXY_SHADOW_SWORD and action is not None:
+            self._g4_sent(decision,state)
         return Selection(decision,offer,reason)
+
+    def _g4_sent(self,decision,state):
+        # The common choice overrides the incumbent: record what was actually
+        # sent so a pending trigger can never come from a superseded proposal.
+        # A non-swap or untriggering swap clears the incumbent's own record.
+        from .board_simulator import evaluate_all_moves
+        from .galaxy_shadow_sword import milestone
+        move=decision.move;units=sword=0
+        if decision.action is PolicyAction.SWAP and type(move) in (list,tuple) and len(move)==2:
+            first,second=tuple(move[0]),tuple(move[1])
+            found=next((m for m in evaluate_all_moves(state.board)
+                if (m.move.first,m.move.second) in ((first,second),(second,first))),None)
+            if found is not None:
+                units,sword=found.total.total_effective,found.sword_effective
+        tier=milestone(units)
+        self._g4_measure.fired(state,next((a for a in state.opponents if a.is_boss),None),
+            units if tier else 0,sword=sword if tier else 0,tier=tier or None)
 
     def revalidate(self,receipt,state,baseline,config,*,now_ns,input_allowed,context,final=False,final_remaining_seconds=None):
         reason=self._reason(receipt,state,baseline,config,now_ns,input_allowed,context,final,final_remaining_seconds)

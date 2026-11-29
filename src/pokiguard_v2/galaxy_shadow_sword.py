@@ -13,6 +13,8 @@ from .state import GemType
 from .boss_threat import state_boss_threat
 
 DECLARED_TIERS = ((9, 500000), (10, 700000), (11, 1000000), (12, 1500000), (13, 2000000))
+# Shared CastMeasure registry key for the live route's cross-match G4 samples.
+G4_MEASURE_KEY = 'GALAXY_SHADOW_SWORD'
 
 
 def milestone(units):
@@ -86,12 +88,31 @@ def _future(move, budget):
 
 
 def plan_g4(state, moves, *, reasoning=False, budget_ms=150, clock=time.perf_counter_ns,
-            passive_active=True, evolution_pending=False, evolution_mana_cost=None, evolved=False):
+            passive_active=True, evolution_pending=False, evolution_mana_cost=None, evolved=False,
+            measured=None):
     """Always return an existing legal swap when one exists, even if risky."""
     if (type(reasoning) is not bool or type(passive_active) is not bool
             or type(evolution_pending) is not bool or type(evolved) is not bool
             or type(budget_ms) is not int or not 1 <= budget_ms <= 250):
         raise ValueError('G4 requires a boolean mode and a bounded 1..250ms setup budget')
+    if measured is not None and type(measured) is not dict:
+        raise ValueError('G4 measured evidence must be a per-tier dict or None')
+    # Per-tier lower bounds measured from live boss HP drops on zero-Sword
+    # triggers. Tiers are flat, so only the exact tier's samples count; nothing
+    # is interpolated between declared milestones.
+    per_tier = {}
+    measured_casts = 0
+    measured_evolved = False
+    if type(measured) is dict:
+        raw_tiers = measured.get('per_tier')
+        if type(raw_tiers) is dict:
+            # Facts reach the worker through JSON, where int keys arrive as
+            # digit strings; accept both so host and worker agree.
+            per_tier = {int(t): v for t, v in raw_tiers.items()
+                if (type(t) is int or (type(t) is str and t.isdigit()))
+                and type(v) in (int, float) and v > 0}
+        measured_casts = measured['casts'] if type(measured.get('casts')) is int else 0
+        measured_evolved = measured.get('evolved') is True
     if not moves:
         return G4Plan(None, 'NO_LEGAL_MOVE', dict(legal_moves=0, actual_refill_used=False))
     own = state.player
@@ -99,6 +120,7 @@ def plan_g4(state, moves, *, reasoning=False, budget_ms=150, clock=time.perf_cou
     fill = hp / maximum if type(hp) is int and type(maximum) is int and maximum > 0 else None
     critical = fill is not None and fill <= .30
     boss = next((a for a in state.opponents if a.is_boss), None)
+    boss_abs_hp = getattr(boss, 'hp', None)
     def fraction(actor, value, cap):
         n, d = getattr(actor, value, None), getattr(actor, cap, None)
         return n/d if type(n) is int and type(d) is int and d > 0 else None
@@ -155,6 +177,7 @@ def plan_g4(state, moves, *, reasoning=False, budget_ms=150, clock=time.perf_cou
     def protection_rank(m):
         return (-protection(m)['combined'], combo_rank(m), fallback_rank(m))
 
+    killers = ()
     if needs_mana and mana_moves:
         selected = min(mana_moves, key=mana_rank); step = 'EVOLUTION_MANA'
     elif evolution_pending:
@@ -165,7 +188,17 @@ def plan_g4(state, moves, *, reasoning=False, budget_ms=150, clock=time.perf_cou
         else:
             selected = min(pool, key=fallback_rank); step = 'EVOLUTION_BOARD_PROGRESS'
     elif activated:
-        selected = min(activated, key=combo_rank); step = 'TRIGGER'
+        # A tier measured at or above the boss's live HP is a proven kill only
+        # for that exact tier; unmeasured tiers stay on the declared ranking.
+        if per_tier and type(boss_abs_hp) is int:
+            killers = tuple(m for m in activated
+                if per_tier.get(stats[m.move]['declared_milestone'], -1) >= boss_abs_hp)
+        if killers:
+            selected = min(killers, key=lambda m: (risk(m),
+                -stats[m.move]['declared_milestone'], -m.total.total_effective, m.move))
+            step = 'MEASURED_KILLTRIGGER'
+        else:
+            selected = min(activated, key=combo_rank); step = 'TRIGGER'
     else:
         selected = min(pool, key=fallback_rank); step = 'BEST_AVAILABLE'
     future = {}; work = _Budget(budget_ms, clock); exhausted = False
@@ -204,6 +237,10 @@ def plan_g4(state, moves, *, reasoning=False, budget_ms=150, clock=time.perf_cou
                 step = 'CONDITIONAL_SETUP'
     facts = dict(mode='REASONING' if reasoning else 'BASIC', legal_moves=len(moves),
         trigger_candidates=len(activated), hp_fraction=fill, selected=stats[selected.move],
+        **({'measured_casts': measured_casts, 'measured_damage_per_tier': dict(per_tier),
+            'measured_bound': 'BOSS_HP_DROP_LOWER_BOUND_ZERO_SWORD_TRIGGER_ONLY',
+            'killtrigger_candidates': len(killers), 'boss_evolve_observed': measured_evolved}
+            if type(measured) is dict else {}),
         foundation='ROUTE_GOAL_WITH_MINIMUM_KNOWN_SWORD_REPLY',
         passive_active=passive_active, evolution_mana_cost=evolution_mana_cost,
         evolution_pending=evolution_pending, evolution_missing_mana=missing_mana,

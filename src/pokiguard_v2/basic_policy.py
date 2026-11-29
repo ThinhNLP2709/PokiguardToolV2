@@ -914,6 +914,11 @@ class BasicPolicyEngine:
         self._cycle_planner = (
             GalaxyCyclePlanner(measure_store=CastMeasure.shared_store() if shared else None)
             if galaxy_reasoning else None)
+        from .galaxy_shadow_sword import G4_MEASURE_KEY
+        self._g4_measure = (
+            CastMeasure.shared(G4_MEASURE_KEY) if shared
+            else CastMeasure() if galaxy_reasoning else None)
+        self._g4_session = None
         self._skill_trace = PetSkillPolicyContext(
             None, None, None, None, None, None, None, None, None, None, False
         )
@@ -2034,10 +2039,17 @@ class BasicPolicyEngine:
                 state, failures, no_candidates, player_mana)
             if evolution_decision is not None:
                 return evolution_decision
-            from .galaxy_shadow_sword import plan_g4
+            from .galaxy_shadow_sword import milestone, plan_g4
             evaluations = evaluate_all_moves(state.board)
             passive_active = bool(self.config.main_pet is MainPetType.GALAXY
                 or (state.fusion is not None and state.fusion.used is True))
+            measure = self._g4_measure
+            boss = next((a for a in state.opponents if a.is_boss), None)
+            if measure is not None:
+                if state.battle.session_key != self._g4_session:
+                    self._g4_session = state.battle.session_key
+                    measure.reset_match()
+                measure.observe(state, boss)
             planned = plan_g4(state, evaluations, reasoning=self._g4_reasoning,
                 budget_ms=self._g4_budget_ms, passive_active=passive_active,
                 evolution_pending=bool(self.config.evolve_enabled
@@ -2045,7 +2057,22 @@ class BasicPolicyEngine:
                 evolution_mana_cost=(state.fusion.mana_cost if state.fusion is not None
                     and self.config.evolve_enabled and not state.fusion.used else None),
                 evolved=bool(self.config.evolve_enabled and state.fusion is not None
-                    and state.fusion.used is True))
+                    and state.fusion.used is True),
+                measured=(dict(per_tier=measure.tier_values(),
+                    casts=measure.cast_count(), evolved=measure.evolved,
+                    contaminated=measure.contaminated)
+                    if measure is not None else None))
+            if measure is not None:
+                # Record what this engine proposes to send; the common bridge
+                # overwrites the record with the actually sent swap when it
+                # overrides this incumbent choice.
+                sent = planned.selected
+                units = sent.total.total_effective if sent is not None else 0
+                tier = milestone(units) if passive_active else 0
+                measure.fired(state, boss,
+                    units if tier else 0,
+                    sword=sent.sword_effective if tier else 0,
+                    tier=tier or None)
             self._g4_trace = planned.facts
             projected = planned.facts.get('selected', {})
             self._skill_rush_trace = replace(self._skill_rush_trace,
