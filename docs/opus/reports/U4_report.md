@@ -240,6 +240,29 @@ Chênh lệch trung bình mỗi nước (Suy luận − BASIC), chỉ các nư�
 - Kết luận: hai sửa đổi (detector + shared measures) **verify xong trên live**; cơ chế
   "trận đầu nhử → trận sau dùng số đo để oneshot trước khi boss tiến hóa" chạy đúng.
 
+## 3k. G4 đo sát thương passive theo tier — offline xong, chờ live (29/11/2026, commit `f71469cf`)
+
+- G4 trigger damage trước chỉ là bảng khai báo (`DECLARED_TIERS` 9→500k … 13→2M), chưa chứng thực.
+  `CastMeasure` giờ ghi **mẫu theo tier** từ HP-drop boss sau mỗi swap đạt mốc — không nội suy giữa
+  các mốc vì tier là flat damage.
+- **Chống nhiễm:** mẫu chỉ hợp lệ khi nước trigger **không ăn Kiếm** (`sword=0`); có Kiếm → đếm
+  `contaminated`, bỏ mẫu (HP-drop trộn sát thương Kiếm chưa biết). Boss hồi máu/tiến hóa (HP nhảy
+  theo detector) → xóa pending đang bay để HP hồi không bị tính là sát thương.
+- **Persist xuyên trận:** registry dùng chung trong process (`G4_MEASURE_KEY`), chỉ bật qua
+  `shared_measures=True` trên đường live; test/engine mặc định giữ measure riêng.
+- **`MEASURED_KILLTRIGGER`:** khi mẫu đo của đúng tier ≥ HP boss hiện tại → ưu tiên nước trigger
+  đó (ít rủi ro nhất → tier cao nhất). Bảo vệ/tiến hóa vẫn ghi đè sau — an toàn trước.
+- **Kênh evidence:** engine ghi pending cho nước đề xuất; common bridge `_g4_sent` ghi lại nước
+  THỰC gửi (non-trigger xóa pending, tránh sample từ nước bị thay). `build_problem` đưa
+  `g4_measured` vào facts (per_tier key string → normalize về int) nên worker và host revalidation
+  dùng cùng một evidence; không có measured → facts cũ giữ nguyên (parity bench 9/9 G4 giữ).
+- **Test:** `tests/test_u4_g4_measured.py` 12 test — tier riêng, contaminated, evolve xóa pending,
+  non-trigger xóa pending, signature đổi xóa mẫu, shared store qua trận, killtrigger đúng/sai tier,
+  JSON string-key determinism, engine wiring, facts chỉ có ở G4. **689/689** ci_offline đạt.
+- **Chờ live:** fingerprint đổi → cần hiệu chuẩn lại. Đề xuất pet GALAXY+NONE (Shadow Sword sẵn
+  Galaxy, passive mở từ lượt 1 → nhiều trigger để đo); boss gần Argilpus để mẫu tier cao có thể
+  chạm kill. Match 1 "nhử" tích mẫu, từ match 2 có thể `MEASURED_KILLTRIGGER` khi đủ chứng cứ.
+
 ## 3. Còn lại / cần user
 
 - **U4c (offline, làm tiếp):** schema `common_problem.v2` đọc được v1; đưa G4 (`galaxy_shadow_sword`) vào lõi chung
