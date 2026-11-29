@@ -307,6 +307,10 @@ class DispatcherTransportTap:
         # same immutable response reuses it instead of re-projecting on every provider read.
         self._outcome_projection_keys: dict[tuple[str, int, int], tuple[str, bool]] = {}
         self._dropped_combat_outcomes = 0
+        # Evidence-only view of other server events in the same queue (29/11/2026).
+        self._server_event_match: str | None = None
+        self._server_event_keys: set[tuple[str, int, int | None, bytes]] = set()
+        self._server_event_types: dict[str, int] = {}
         self._capture_trace = CaptureTrace()
         self._capture_trace_faults = 0
         self._runtime_batches: dict[
@@ -520,6 +524,46 @@ class DispatcherTransportTap:
         self._trace_delivery(snapshot.match_id, board_record[0], snapshot.sequence, 'BOARD')
         return dict(combatOutcome=dict(capture.to_dict(),
             post_board_hash=board_state_hash(snapshot.cells)))
+
+    def _note_server_event(self, match_id, identity, envelope, fingerprint) -> None:
+        """Project other events already read from this queue; no extra target reads.
+
+        A per-match type histogram is queued when a new type first appears and
+        MATCH_BOSS_ACTION / MATCH_SKILL_CAST / MATCH_TURN_END keep a bounded
+        structure. Diagnostic only: boards, results and input never depend on it.
+        """
+        try:
+            from pokiguard_v2.server_event_evidence import (
+                MAX_TYPES_PER_MATCH, SERVER_EVENT_TYPES, project_event_types, project_safely,
+            )
+            event_type = envelope.get("type")
+            with self._lock:
+                if self._server_event_match != match_id:
+                    self._server_event_match = match_id
+                    self._server_event_keys = set()
+                    self._server_event_types = {}
+                if identity in self._server_event_keys or len(self._server_event_keys) >= 512:
+                    return
+                self._server_event_keys.add(identity)
+                first = (type(event_type) is str and event_type not in self._server_event_types
+                         and len(self._server_event_types) < MAX_TYPES_PER_MATCH)
+                if type(event_type) is str and (first or event_type in self._server_event_types):
+                    self._server_event_types[event_type] = self._server_event_types.get(event_type, 0) + 1
+                types = dict(self._server_event_types)
+            captures = [project_event_types(match_id, types)] if first else []
+            if event_type in SERVER_EVENT_TYPES:
+                captures.append(project_safely(envelope, expected_match_id=match_id,
+                    raw_sha256=fingerprint.hex()))
+            with self._lock:
+                for capture in captures:
+                    if capture is None:
+                        continue
+                    if len(self._pending_combat_outcomes) < MAX_RETAINED_CAPTURES:
+                        self._pending_combat_outcomes.append((match_id, capture))
+                    else:
+                        self._dropped_combat_outcomes += 1
+        except Exception:
+            pass  # Diagnostic-only: evidence is lost, gameplay is unchanged.
 
     def drain_combat_outcomes(self, match_id: str) -> tuple[dict[str, Any], ...]:
         """Drain at most two boardless JSON witnesses, not action acknowledgments."""
@@ -1140,6 +1184,8 @@ class DispatcherTransportTap:
                                 self._pending_combat_outcomes.append((match_id, outcome))
                             else:
                                 self._dropped_combat_outcomes += 1
+                if type(raw_envelope) is dict and raw_envelope.get("matchId") == match_id:
+                    self._note_server_event(match_id, seen_identity, raw_envelope, raw_fingerprint)
                 # The immutable envelope belongs to this exact closure. Prefer
                 # its skill identity when the DTO has already been cleared or
                 # its allocation reused before the external sample.
