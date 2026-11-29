@@ -18,7 +18,7 @@ MODULES = (
     'test_active_skill_inventory', 'test_active_skill_evidence', 'test_skill_evidence_isolation',
     'test_icarus_core_evidence',
     'test_trex_core_evidence',
-    'test_galaxy_core_evidence', 'test_reasoning_u1_bench', 'test_u2_response_evidence', 'test_u4_knowledge_situations', 'test_u4_rules', 'test_u4_tap_projection_reuse', 'test_u4_poll_profile', 'test_u4_learned_region_misses', 'test_u4_pre_evolution', 'test_u4_k4_pass', 'test_u4_g4_early_protection', 'test_u4_g4_common', 'test_u4_galaxy_control', 'test_u3_contribution_export', 'test_u4_galaxy_g2_guard', 'test_u4_g2_measured', 'test_u4_g4_measured', 'test_u4_reasoning_resilience', 'test_u4_server_event_evidence', 'test_u5_effects', 'test_u5_g4_threat', 'test_reasoning_session_tool', 'test_u8_self_timing',
+    'test_galaxy_core_evidence', 'test_reasoning_u1_bench', 'test_u2_response_evidence', 'test_u4_knowledge_situations', 'test_u4_rules', 'test_u4_tap_projection_reuse', 'test_u4_poll_profile', 'test_u4_learned_region_misses', 'test_u4_pre_evolution', 'test_u4_k4_pass', 'test_u4_g4_early_protection', 'test_u4_g4_common', 'test_u4_galaxy_control', 'test_u3_contribution_export', 'test_u4_galaxy_g2_guard', 'test_u4_g2_measured', 'test_u4_g4_measured', 'test_u4_reasoning_resilience', 'test_u4_server_event_evidence', 'test_u5_effects', 'test_u5_g4_threat', 'test_reasoning_session_tool', 'test_u8_self_timing', 'test_u6_skill_evolution',
     'test_galaxy', 'test_galaxy_glank', 'test_galaxy_pet_reasoning', 'test_galaxy_skill_phase',
     'test_mega_swap_control', 'test_reasoning_calibration_compat_projection',
 )

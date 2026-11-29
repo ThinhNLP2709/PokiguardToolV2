@@ -282,7 +282,14 @@ class GlankPlanner:
 
         # Casting now also protects. Never postpone the available defense at
         # low/unknown HP or substantial known Sword pressure for a refill bet.
+        # D-U6 (29/11/2026): holding a ready skill needs no possible lethal boss card next turn.
+        from .reasoning_effects import card_threat
+        card = card_threat(dict(mana=getattr(boss, 'mana', None), max_mana=getattr(boss, 'max_mana', None),
+                rage=getattr(boss, 'power', None), attack=getattr(boss, 'attack', None)),
+            dict(hp=own.hp, shield=own.shield)) if boss is not None else None
+        facts['boss_card_lethal'] = None if card is None else card['lethal']
         needs_defense = (hp_ratio is None or hp_ratio <= .35 or boss_threat['protection_requested']
+            or (card is not None and card['lethal'] == 'LETHAL_POSSIBLE')
             or (nominal_reply is not None and own.hp is not None
                 and nominal_reply >= .25 * (own.hp + (own.shield or 0))))
         killshot_hold = False

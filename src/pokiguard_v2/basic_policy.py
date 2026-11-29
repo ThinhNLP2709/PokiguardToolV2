@@ -2037,7 +2037,7 @@ class BasicPolicyEngine:
                     failures, no_candidates, blocker="G4_PASSIVE_LOADOUT_INVALID")
             evolution_decision = self._evolution_priority_decision(
                 state, failures, no_candidates, player_mana)
-            if evolution_decision is not None:
+            if evolution_decision is not None and not self._g4_reasoning:
                 return evolution_decision
             from .galaxy_shadow_sword import milestone, plan_g4
             evaluations = evaluate_all_moves(state.board)
@@ -2063,6 +2063,9 @@ class BasicPolicyEngine:
                     casts=measure.cast_count(), evolved=measure.evolved,
                     contaminated=measure.contaminated)
                     if measure is not None else None))
+            if evolution_decision is not None and planned.step != 'MEASURED_KILLTRIGGER':
+                return evolution_decision
+            # D-U6 (29/11/2026): a certified kill this turn defers the evolution.
             if measure is not None:
                 # Record what this engine proposes to send; the common bridge
                 # overwrites the record with the actually sent swap when it
