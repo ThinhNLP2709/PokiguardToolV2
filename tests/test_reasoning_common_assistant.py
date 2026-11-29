@@ -80,7 +80,18 @@ class CommonAssistantTests(unittest.TestCase):
             result=create_ui_reasoning_session(replace(DesktopConfig(),ai=AISettings(False,4000,True)),
                 paths=paths,game_executable=None,directory=Path('never_created_common_test'),
                 observer=lambda status,*_:events.append(status))
-        self.assertIsNone(result);loader.assert_called_once()
+        # U8 E4 (user decision 29/11/2026): a solo common style without a profile measures match 1
+        # itself; nothing is allocated or written until the run binds.
+        from pokiguard_v2.reasoning_self_timing import SelfTimedReasoningSession
+        self.assertIs(SelfTimedReasoningSession,type(result));loader.assert_called_once()
+        self.assertEqual([],events);self.assertIsNone(result.collector);self.assertIsNone(result.inner)
+        self.assertFalse(Path('never_created_common_test').exists())
+        with patch('pokiguard_v2.reasoning_ui_profile.load_session_authority',
+                side_effect=ValueError('UI_REASONING_COMMON_CALIBRATION_REQUIRED')):
+            demon=create_ui_reasoning_session(replace(DesktopConfig(play_style=PlayStyle.DEMON_AEGIS_FARM),
+                ai=AISettings(False,4000,True)),paths=paths,game_executable=None,
+                directory=Path('never_created_common_test'),observer=lambda status,*_:events.append(status))
+        self.assertIsNone(demon)
         self.assertEqual('UI_REASONING_COMMON_CALIBRATION_REQUIRED',events[0].reason)
         self.assertFalse(Path('never_created_common_test').exists())
 
