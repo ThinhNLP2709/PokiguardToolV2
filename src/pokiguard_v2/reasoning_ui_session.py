@@ -55,7 +55,7 @@ class UIReasoningSession:
         self.bundle=None;self.sink=None;self.finalizer=None;self.bound=False;self.faulted=False;self.first_fault=None
         self.serial=0;self.sequence=0;self.prepare_calls=0;self.totals=Counter();self.retired=deque(maxlen=32)
         self.last_status=None;self.last_publish=0.0
-        self.cleanup_ok=None
+        self.cleanup_ok=None;self.per_pet_fallbacks=0
 
     def _publish(self,state,reason,*,force=False):
         try:
@@ -108,22 +108,39 @@ class UIReasoningSession:
         self.finalizer=threading.Thread(target=self._supervise,name='ui-reasoning-lifecycle',daemon=True)
         self.finalizer.start();self._publish('WAITING','UI_REASONING_WAITING_COMBAT',force=True)
 
+    def _per_pet_fallback(self):
+        """Galaxy/G4 keep their synchronous per-pet tactics without the common bridge.
+
+        These are the options the uncalibrated GalaxyReasoningSession gives; no
+        worker, selection adapter or timing collector is attached. Other styles
+        stay BASIC.
+        """
+        style=self.config.play_style.value
+        if self.stop_event.is_set() or not self.bound or style not in ('galaxy','galaxy_shadow_sword'):return {}
+        from .reasoning_galaxy import per_pet_options
+        self.per_pet_fallbacks+=1
+        self._publish('DEGRADED','UI_REASONING_G4_PER_PET_FALLBACK' if style=='galaxy_shadow_sword'
+            else 'UI_REASONING_GALAXY_PER_PET_FALLBACK',force=True)
+        return per_pet_options(self.intent,g4=style=='galaxy_shadow_sword')
+
     def prepare_options(self):
-        if self.stop_event.is_set() or self.faulted or not self.bound:return {}
+        if self.stop_event.is_set() or not self.bound:return {}
+        if self.faulted:return self._per_pet_fallback()
         if not self.lock.acquire(False):return {}
         try:
             self.prepare_calls+=1
-            if self.stop_event.is_set() or self.faulted:return {}
+            if self.stop_event.is_set():return {}
+            if self.faulted:return self._per_pet_fallback()
             if time.perf_counter_ns()>=self.authority.valid_until_ns:
-                self._fault('UI_REASONING_EXPIRED_BASIC');return {}
+                self._fault('UI_REASONING_EXPIRED_BASIC');return self._per_pet_fallback()
             if self.bundle is not None:
                 if self.bundle.bridge.stopped:
-                    self._publish('WAITING','UI_REASONING_CLEANUP_PENDING');return {}
-                self._fault('UI_REASONING_PREVIOUS_COMBAT_ACTIVE');return {}
+                    self._publish('WAITING','UI_REASONING_CLEANUP_PENDING');return self._per_pet_fallback()
+                self._fault('UI_REASONING_PREVIOUS_COMBAT_ACTIVE');return self._per_pet_fallback()
             if self.sink.buffer.disabled:
-                self._fault('UI_REASONING_DIAGNOSTICS_UNAVAILABLE');return {}
+                self._fault('UI_REASONING_DIAGNOSTICS_UNAVAILABLE');return self._per_pet_fallback()
             if self.serial>=self.config.max_match_attempts:
-                self._fault('UI_REASONING_RESOURCE_LIMIT');return {}
+                self._fault('UI_REASONING_RESOURCE_LIMIT');return self._per_pet_fallback()
             from .reasoning_pilot import create_pilot_bridge
             from .reasoning_swap_timing import SwapTimingCollector
             from .reasoning_common_native import CommonNativeAuthority
@@ -142,7 +159,7 @@ class UIReasoningSession:
                 verified_build_sha256=self.authority.game_build_sha256,diagnostics=self.sink,
                 run_id=combat_run_id,warm_worker=True,decision_budget=True,**extra)
             if bridge is None:
-                self._publish('DEGRADED','UI_REASONING_WORKER_UNAVAILABLE');return {}
+                self._publish('DEGRADED','UI_REASONING_WORKER_UNAVAILABLE');return self._per_pet_fallback()
             collector=SwapTimingCollector(sink=bridge.timing_diagnostics,run_id=combat_run_id,
                 sequence=self.sequence,operational_authority=self.authority,
                 on_fault=self._fault,component_monitor=True)
@@ -158,7 +175,7 @@ class UIReasoningSession:
             if self.config.play_style.value in ('galaxy','galaxy_shadow_sword'):options['galaxy_reasoning']=True
             return options
         except Exception as exc:
-            self._fault('UI_REASONING_SETUP_'+type(exc).__name__);return {}
+            self._fault('UI_REASONING_SETUP_'+type(exc).__name__);return self._per_pet_fallback()
         finally:self.lock.release()
 
     def stop(self):
@@ -241,6 +258,7 @@ class UIReasoningSession:
             receipt.update(schema='pokiguard.ui_reasoning.watermarks.v1',run_id=self.run_id,
                 faulted=self.faulted,first_fault=self.first_fault,sequence=self.sequence,
                 combats_created=self.serial,worker_counts=dict(self.totals),
+                per_pet_fallbacks=self.per_pet_fallbacks,
                 recent_combats=list(self.retired),history_truncated=self.serial>len(self.retired),
                 bounded_history=32,input_authority=False,native_U_ms=None)
             try:(self.directory/'watermarks.json').write_text(json.dumps(receipt,indent=2),encoding='utf-8')
@@ -279,12 +297,20 @@ def create_ui_reasoning_session(config,*,paths,game_executable,directory,observe
     reason=ui_reasoning_intent_reason(config)
     try:
         if reason is not None:raise ValueError(reason)
-        if (config.play_style.value in ('galaxy','galaxy_shadow_sword') and profile_loader is None
-                and not _common_profile_for_style(paths,config.play_style.value)):
+        galaxy=config.play_style.value in ('galaxy','galaxy_shadow_sword')
+        if galaxy and profile_loader is None and not _common_profile_for_style(paths,config.play_style.value):
             from .reasoning_galaxy import GalaxyReasoningSession
             return GalaxyReasoningSession(config,directory=directory,observer=observer)
         from .reasoning_ui_profile import load_session_authority
-        authority=(profile_loader or load_session_authority)(config,paths=paths,game_executable=game_executable)
+        try:
+            authority=(profile_loader or load_session_authority)(config,paths=paths,game_executable=game_executable)
+        except Exception as exc:
+            if not galaxy or profile_loader is not None:raise
+            # A broken/stale Galaxy or G4 common profile still runs the per-pet
+            # tactics (G2 killshot, G4 measured kill-trigger) instead of BASIC.
+            failure=str(exc) if str(exc).startswith('UI_REASONING_') else 'UI_REASONING_PROFILE_'+type(exc).__name__
+            from .reasoning_galaxy import GalaxyReasoningSession
+            return GalaxyReasoningSession(config,directory=directory,observer=observer,fallback_reason=failure)
         session=UIReasoningSession(config,authority,directory=directory,observer=observer)
         session.d_u1_rules=_profile_trial_rules(paths,authority)
         return session

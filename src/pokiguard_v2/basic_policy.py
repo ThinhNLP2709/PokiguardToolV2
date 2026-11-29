@@ -2059,6 +2059,7 @@ class BasicPolicyEngine:
                 evolved=bool(self.config.evolve_enabled and state.fusion is not None
                     and state.fusion.used is True),
                 measured=(dict(per_tier=measure.tier_values(),
+                    counts=measure.tier_counts(),
                     casts=measure.cast_count(), evolved=measure.evolved,
                     contaminated=measure.contaminated)
                     if measure is not None else None))

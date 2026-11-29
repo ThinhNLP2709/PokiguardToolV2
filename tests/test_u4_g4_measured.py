@@ -121,20 +121,134 @@ class G4CastMeasureTests(unittest.TestCase):
         self.assertFalse(shared.evolved)
 
 
+TIERS = (9, 10, 11, 12, 13)
+
+
+def certain(value=999_999_999, samples=2):
+    return dict(per_tier={t: value for t in TIERS}, counts={t: samples for t in TIERS}, casts=5)
+
+
+def with_boss_shield(state, shield):
+    boss = SimpleNamespace(**dict(vars(state.opponents[0]), shield=shield))
+    return SimpleNamespace(player=state.player, opponents=(boss,))
+
+
+def low_hp(state):
+    player = SimpleNamespace(**dict(vars(state.player), hp=max(1, state.player.max_hp // 10)))
+    return SimpleNamespace(player=player, opponents=state.opponents)
+
+
+class G4LowerBoundTests(unittest.TestCase):
+    def record(self, measure, drop, turn):
+        first = combat_state(boss_hp=5_000_000, turn=turn)
+        measure.observe(first, first.opponents[0])
+        measure.fired(first, first.opponents[0], 9, sword=0, tier=9)
+        second = boss_state(combat_state(boss_hp=5_000_000, turn=turn + 1), hp=5_000_000 - drop)
+        measure.observe(second, second.opponents[0])
+        measure.reset_match()
+
+    def test_the_bound_keeps_the_smallest_sample_after_the_window_rolls(self):
+        # Live tier-9 drops varied 0.87M..1.09M; a window minimum rose when the
+        # low sample rolled out and certified kills the history did not support.
+        measure = CastMeasure()
+        for turn, drop in enumerate((870_413, 1_082_276, 1_179_224, 1_219_572, 1_225_135, 1_088_711)):
+            self.record(measure, drop, 10 + 2 * turn)
+        self.assertEqual(measure.value_for(9), 870_413)
+        self.assertEqual(measure.tier_values(), {9: 870_413})
+        self.assertEqual(measure.tier_counts(), {9: 6})
+        self.assertEqual(measure.cast_count(), 6)
+        self.assertEqual(len(measure.tier_samples[9]), 4)
+
+    def test_a_new_boss_body_resets_the_floor_and_counts(self):
+        measure = CastMeasure()
+        self.record(measure, 900_000, 10)
+        other = boss_state(combat_state(boss_hp=84180, turn=20), hp=60000, max_hp=200000)
+        measure.observe(other, other.opponents[0])
+        self.assertEqual(measure.tier_values(), {})
+        self.assertEqual(measure.tier_counts(), {})
+        self.assertEqual(measure.cast_count(), 0)
+
+
+class G4KillCertificationTests(unittest.TestCase):
+    def trigger_case(self):
+        for case, state, moves in denial_states():
+            if any(milestone(m.total.total_effective) for m in moves):
+                return state, moves
+        self.skipTest('no trigger case')
+
+    def test_boss_shield_is_part_of_the_kill_threshold(self):
+        state, moves = self.trigger_case()
+        hp = state.opponents[0].hp
+        for shield, expected in ((0, True), (hp, False)):
+            with self.subTest(shield=shield):
+                plan = plan_g4(with_boss_shield(state, shield), moves, reasoning=False,
+                    clock=lambda: 0, measured=certain(value=hp + 1))
+                self.assertEqual(plan.step == 'MEASURED_KILLTRIGGER', expected)
+                self.assertEqual(plan.facts['kill_effective_hp'], hp + shield)
+
+    def test_an_unpublished_boss_shield_cannot_certify_a_kill(self):
+        state, moves = self.trigger_case()
+        plan = plan_g4(with_boss_shield(state, None), moves, reasoning=False,
+            clock=lambda: 0, measured=certain())
+        self.assertNotEqual(plan.step, 'MEASURED_KILLTRIGGER')
+        self.assertIsNone(plan.facts['kill_effective_hp'])
+
+    def test_one_sample_of_a_tier_cannot_certify_a_kill(self):
+        state, moves = self.trigger_case()
+        plan = plan_g4(state, moves, reasoning=False, clock=lambda: 0, measured=certain(samples=1))
+        self.assertNotEqual(plan.step, 'MEASURED_KILLTRIGGER')
+        plan = plan_g4(state, moves, reasoning=False, clock=lambda: 0, measured=certain(samples=2))
+        self.assertEqual(plan.step, 'MEASURED_KILLTRIGGER')
+        self.assertEqual(plan.facts['kill_min_samples'], 2)
+
+    def test_a_proven_kill_precedes_protection_under_pressure(self):
+        seen = 0
+        for case, state, moves in denial_states():
+            if not any(milestone(m.total.total_effective) for m in moves):
+                continue
+            pressed = low_hp(state)
+            unmeasured = plan_g4(pressed, moves, reasoning=True, clock=lambda: 0, measured=dict(per_tier={}))
+            if unmeasured.step not in ('HEALING_COMBO', 'PROTECTING_TRIGGER', 'PROTECT'):
+                continue
+            plan = plan_g4(pressed, moves, reasoning=True, clock=lambda: 0, measured=certain())
+            self.assertEqual(plan.step, 'MEASURED_KILLTRIGGER')
+            self.assertTrue(milestone(plan.selected.total.total_effective))
+            seen += 1
+        self.assertGreater(seen, 0)
+
+    def test_a_kill_outside_the_minimum_reply_pool_is_taken(self):
+        seen = 0
+        for case, state, moves in denial_states():
+            minimum = min(m.sword_risk.opponent_sword_reply_effective_max for m in moves)
+            outside = [m for m in moves if milestone(m.total.total_effective)
+                and m.sword_risk.opponent_sword_reply_effective_max > minimum]
+            inside = {milestone(m.total.total_effective) for m in moves
+                if m.sword_risk.opponent_sword_reply_effective_max == minimum} - {0}
+            tiers = {milestone(m.total.total_effective) for m in outside} - inside
+            if not tiers:
+                continue
+            tier = min(tiers)
+            measured = dict(per_tier={tier: 999_999_999}, counts={tier: 2}, casts=2)
+            plan = plan_g4(state, moves, reasoning=False, clock=lambda: 0, measured=measured)
+            self.assertEqual(plan.step, 'MEASURED_KILLTRIGGER')
+            self.assertEqual(milestone(plan.selected.total.total_effective), tier)
+            self.assertGreater(plan.selected.sword_risk.opponent_sword_reply_effective_max, minimum)
+            seen += 1
+        if seen == 0:
+            self.skipTest('no native case has a tier only outside the minimum-reply pool')
+
+
 class G4PlanMeasuredTests(unittest.TestCase):
     def test_a_measured_exact_tier_at_or_above_boss_hp_prefers_the_killtrigger(self):
         seen = 0
         for case, state, moves in denial_states():
-            minimum = min(m.sword_risk.opponent_sword_reply_effective_max for m in moves)
-            activated = [m for m in moves
-                if m.sword_risk.opponent_sword_reply_effective_max == minimum
-                and milestone(m.total.total_effective)]
-            if not activated:
+            triggers = [m for m in moves if milestone(m.total.total_effective)]
+            if not triggers:
                 continue
-            measured = dict(per_tier={t: 999_999_999 for t in (9, 10, 11, 12, 13)}, casts=5)
-            plan = plan_g4(state, moves, reasoning=False, clock=lambda: 0, measured=measured)
+            plan = plan_g4(state, moves, reasoning=False, clock=lambda: 0, measured=certain())
             self.assertEqual(plan.step, 'MEASURED_KILLTRIGGER')
-            self.assertEqual(plan.facts['killtrigger_candidates'], len(activated))
+            # S01: every legal trigger is a candidate, not only the minimum-reply pool.
+            self.assertEqual(plan.facts['killtrigger_candidates'], len(triggers))
             self.assertEqual(plan.facts['measured_casts'], 5)
             self.assertEqual(plan.facts['measured_damage_per_tier'],
                 {t: 999_999_999 for t in (9, 10, 11, 12, 13)})
@@ -168,7 +282,9 @@ class G4PlanMeasuredTests(unittest.TestCase):
                 continue
             facts = dict(plain)
             facts['g4_measured'] = dict(
-                per_tier={str(t): 999_999_999 for t in (9, 10, 11, 12, 13)}, casts=5)
+                per_tier={str(t): 999_999_999 for t in TIERS},
+                counts={str(t): 2 for t in TIERS}, casts=5)
+            facts['opponent'] = dict(facts['opponent'], shield=facts['opponent'].get('shield') or 0)
             first, diag = _g4_choice(problem, facts, lambda: 0)
             second, diag2 = _g4_choice(problem, facts, lambda: 0)
             self.assertEqual(diag['g4_step'], 'MEASURED_KILLTRIGGER')
@@ -242,7 +358,7 @@ class G4MeasuredWiringTests(unittest.TestCase):
         measured = problem.facts.plain()['g4_measured']
         self.assertEqual(measured['per_tier'], {'9': 54180})
         self.assertEqual(measured['casts'], 1)
-        self.assertEqual(measured['bound'], 'BOSS_HP_DROP_LOWER_BOUND_ZERO_SWORD_TRIGGER_ONLY')
+        self.assertEqual(measured['bound'], 'RUN_MIN_BOSS_HP_DROP_ZERO_SWORD_TRIGGER_ONLY')
         problem2 = build_problem(
             packet(state, basic_policy_config(GameplayConfig()),
                 baseline, capability(), None, True),

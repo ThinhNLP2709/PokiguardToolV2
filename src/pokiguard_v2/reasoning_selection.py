@@ -432,9 +432,9 @@ def select_safely(adapter, *args, **kwargs):
         if type(result) is not Selection:
             raise ValueError("invalid selector result")
         return result
-    except Exception:
+    except Exception as exc:
         adapter.disabled = True
-        _fault_safely(adapter, "ROOT", kwargs["now_ns"])
+        _fault_safely(adapter, "ROOT", kwargs["now_ns"], exc)
         return Selection(args[1], reason="SELECTOR_EXCEPTION")
 
 
@@ -444,15 +444,21 @@ def revalidate_safely(adapter, *args, **kwargs):
         if failure is not None and type(failure) is not str:
             raise ValueError("invalid preflight result")
         return failure
-    except Exception:
+    except Exception as exc:
         adapter.disabled = True
-        _fault_safely(adapter, "PREFLIGHT", kwargs["now_ns"])
+        _fault_safely(adapter, "PREFLIGHT", kwargs["now_ns"], exc)
         return "SELECTOR_EXCEPTION"
 
 
-def _fault_safely(adapter, checkpoint, now_ns):
+def _fault_safely(adapter, checkpoint, now_ns, exc=None):
     try:
-        adapter._record("SELECTOR_EXCEPTION", checkpoint, now_ns)
+        # Adapters that can label the fault (common bridge) record its class
+        # and innermost frame; others keep the reason-only record.
+        recorder = getattr(adapter, "_record_fault", None)
+        if exc is not None and callable(recorder):
+            recorder("SELECTOR_EXCEPTION", checkpoint, now_ns, exc)
+        else:
+            adapter._record("SELECTOR_EXCEPTION", checkpoint, now_ns)
     except Exception:
         pass  # A diagnostic failure cannot escape into the BASIC controller.
 

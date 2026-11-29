@@ -234,9 +234,10 @@ def build_problem(value,*,run_id,generation,observed_ns,read_end_ns,demon_geomet
         measure = CastMeasure.shared(G4_MEASURE_KEY)
         facts['g4_measured'] = dict(
             per_tier={str(t): v for t, v in measure.tier_values().items()},
+            counts={str(t): n for t, n in measure.tier_counts().items()},
             casts=measure.cast_count(), evolved=measure.evolved,
             contaminated=measure.contaminated,
-            bound='BOSS_HP_DROP_LOWER_BOUND_ZERO_SWORD_TRIGGER_ONLY')
+            bound='RUN_MIN_BOSS_HP_DROP_ZERO_SWORD_TRIGGER_ONLY')
     if d_u1_rules is True:
         facts['d_u1_rules'] = True  # absent when off: old facts and snapshot ids stay identical
     board=tuple(tuple((c.gem.value,c.multiplier) for c in row) for row in state.board.cells)

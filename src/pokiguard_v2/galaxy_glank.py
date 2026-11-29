@@ -74,6 +74,13 @@ class CastMeasure:
         self.signature = None
         self.samples = []
         self.tier_samples = {}
+        # The windows above keep only recent samples for diagnostics. Damage varies
+        # between casts, so the lower bound keeps the smallest sample ever recorded
+        # for this boss body instead of the minimum of the current window.
+        self.sample_floor = None
+        self.sample_total = 0
+        self.tier_floor = {}
+        self.tier_total = {}
         self.contaminated = 0
         self.pending = None
         self.prev_hp = None
@@ -90,6 +97,10 @@ class CastMeasure:
             self.signature = None
             self.samples = []
             self.tier_samples = {}
+            self.sample_floor = None
+            self.sample_total = 0
+            self.tier_floor = {}
+            self.tier_total = {}
         pending = self.pending
         if pending is not None:
             if (boss is not None and type(boss.hp) is int
@@ -102,11 +113,18 @@ class CastMeasure:
                     # it cannot certify either component.
                     self.contaminated += 1
                 elif type(pending.get("tier")) is int:
-                    samples = self.tier_samples.setdefault(pending["tier"], [])
+                    tier = pending["tier"]
+                    samples = self.tier_samples.setdefault(tier, [])
                     samples.append(drop)
                     del samples[:-MEASURED_SAMPLES_MAX]
+                    floor = self.tier_floor.get(tier)
+                    self.tier_floor[tier] = drop if floor is None else min(floor, drop)
+                    self.tier_total[tier] = self.tier_total.get(tier, 0) + 1
                 else:
-                    self.samples = (self.samples + [drop / pending["units"]])[-MEASURED_SAMPLES_MAX:]
+                    unit = drop / pending["units"]
+                    self.samples = (self.samples + [unit])[-MEASURED_SAMPLES_MAX:]
+                    self.sample_floor = unit if self.sample_floor is None else min(self.sample_floor, unit)
+                    self.sample_total += 1
                 self.pending = None
             elif (type(state.battle.turn_number) is int and type(pending["turn"]) is int
                     and state.battle.turn_number > pending["turn"] + PENDING_CAST_STALE_TURNS):
@@ -141,19 +159,30 @@ class CastMeasure:
         )
 
     def value(self):
-        return min(self.samples) if self.samples else None
+        known = list(self.samples) + ([] if self.sample_floor is None else [self.sample_floor])
+        return min(known) if known else None
 
     def value_for(self, tier):
-        samples = self.tier_samples.get(tier) if type(tier) is int else None
-        return min(samples) if samples else None
+        if type(tier) is not int:
+            return None
+        known = list(self.tier_samples.get(tier, ())) + (
+            [self.tier_floor[tier]] if tier in self.tier_floor else [])
+        return min(known) if known else None
 
     def tier_values(self):
-        return {tier: min(samples) for tier, samples in self.tier_samples.items()
-                if samples}
+        values = {tier: self.value_for(tier) for tier in sorted(set(self.tier_samples) | set(self.tier_floor))}
+        return {tier: value for tier, value in values.items() if value is not None}
+
+    def sample_count(self):
+        return max(self.sample_total, len(self.samples))
+
+    def tier_counts(self):
+        counts = {tier: max(self.tier_total.get(tier, 0), len(self.tier_samples.get(tier, ())))
+                  for tier in sorted(set(self.tier_samples) | set(self.tier_total))}
+        return {tier: count for tier, count in counts.items() if count > 0}
 
     def cast_count(self):
-        return len(self.samples) + sum(
-            len(samples) for samples in self.tier_samples.values())
+        return self.sample_count() + sum(self.tier_counts().values())
 
 
 def shield_count(grid):
@@ -203,6 +232,11 @@ class GlankPlanner:
         measured_per_shield = self.measure.value()
         predicted_damage = (measured_per_shield * effective_shields
                             if measured_per_shield is not None else None)
+        # S01/S20: boss Shield absorbs damage before HP (recorded BLOCK steps), so a
+        # kill must cover HP + Shield; an unpublished Shield cannot certify a kill.
+        boss_effective_hp = (boss.hp + boss.shield
+            if boss is not None and type(boss.hp) is int and boss.hp > 0
+                and type(boss.shield) is int and boss.shield >= 0 else None)
         # A capped Rage pool makes further Rage pickups worthless; when Mana is
         # the only missing skill cost and the boss already spent its one-time
         # evolution, Sword damage is the only useful conversion left.
@@ -232,8 +266,9 @@ class GlankPlanner:
             boss_skill_threat=boss_threat,
             measured_damage_per_shield=measured_per_shield,
             measured_damage_bound=MEASURED_DAMAGE_BOUND if measured_per_shield is not None else None,
-            measured_casts=len(self.measure.samples),
+            measured_casts=self.measure.sample_count(),
             predicted_skill_damage=int(predicted_damage) if predicted_damage is not None else None,
+            boss_effective_hp=boss_effective_hp,
             boss_evolve_observed=self.measure.evolved, killshot_holds=self.killshot_holds,
             deferred_source_turn=self.deferred_turn if self.deferred_turn != state.battle.turn_number else None)
 
@@ -254,9 +289,8 @@ class GlankPlanner:
         if can_cast:
             if needs_defense:
                 return fire("FIRE_PROTECTION")
-            if (predicted_damage is not None and boss is not None
-                    and type(boss.hp) is int and boss.hp > 0):
-                if predicted_damage >= boss.hp:
+            if predicted_damage is not None and boss_effective_hp is not None:
+                if predicted_damage >= boss_effective_hp:
                     return fire("FIRE_MEASURED_KILLSHOT", kill_certified=False)
                 if self.killshot_holds >= KILLSHOT_HOLD_LIMIT:
                     return fire("FIRE_KILLSHOT_HOLD_LIMIT",

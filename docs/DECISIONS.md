@@ -49,6 +49,26 @@ BASIC giữ nguyên và vẫn là mặc định. Đây là chỉ đạo sản ph
 - **Chưa chốt:** hoãn tiến hóa/giữ skill (D-U6), đọc bộ nhớ mới (D-U2), văn bản đồng ý gửi dữ
   liệu (D-U3), S02 dùng sát thương quan sát trong trận.
 
+### Rà soát Suy luận — người dùng chốt 29/11/2026
+
+- **D-U6 (giữ skill / hoãn tiến hóa): cho phép cả hai, chỉ trong Suy luận.** Giữ skill đã sẵn khi mô hình
+  đo được cho thấy bắn sau tối đa vài lượt sẽ giết hoặc đánh mạnh hơn, và không có đe dọa chết người.
+  Hoãn tiến hóa khi giết được boss ngay hoặc lượt sau mà không cần tiến hóa. BASIC giữ nguyên.
+- **G4, tier combo:** không coi tier cao hơn luôn gây sát thương ≥ tier thấp hơn. Kill chỉ được chứng
+  nhận bằng số đo của đúng tier đó.
+- **Bản EXE (U8):** mở Suy luận lõi chung cho bản đóng gói bằng admission tự đo thời gian trong phiên (E4):
+  đạt ngưỡng mới cho Suy luận chọn nước, không đạt thì dùng Cơ bản.
+- **Thu tin server:** cho phép thu thêm `MATCH_BOSS_ACTION` / `MATCH_SKILL_CAST` / `MATCH_TURN_END` nếu chúng
+  đi qua cùng kênh dispatcher đang đọc; không đọc thêm vùng nhớ. Nếu cần đọc thêm thì dừng và hỏi lại.
+- **Thẻ Chưởng của boss (user khai báo, log khớp 7/7 lần):** tốn 160 Mana, đánh người chơi máu thấp nhất
+  4 × công; đủ 100 Nộ thì ×1,3 và trừ 100 Nộ. Boss tung khi đủ điều kiện; là thẻ mặc định, không thêm vào
+  cấu hình.
+- **Kill đo được (S01) — cách hiểu khi cài đặt:** cận dưới là mẫu nhỏ nhất của cả run (không phải cửa sổ
+  gần nhất); HP hiệu dụng = HP + Khiên boss (log ghi BLOCK trước DAMAGE); G4 cần ít nhất 2 mẫu của tier;
+  kill chứng nhận được đi trước tiến hóa, bảo vệ và setup, xét mọi nước hợp lệ.
+- **Rơi về chiến thuật riêng:** Galaxy/G4 khi lõi chung lỗi hoặc hồ sơ không dùng được thì vẫn chạy chiến
+  thuật riêng từng pet (như khi không có hồ sơ), không rơi về Cơ bản. Lối chơi khác vẫn rơi về Cơ bản.
+
 ### D-U4c — G4 và Galaxy chạy trên lõi Suy luận chung (người dùng chốt 26/11/2026)
 
 - G4 (`galaxy_shadow_sword`) và Galaxy G1–G3 chuyển sang lõi chung giống Mega, cho đồng nhất. Lõi chung

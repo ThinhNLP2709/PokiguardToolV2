@@ -25,8 +25,9 @@ def t13_state(**overrides):
     return replace(state, board=board, **overrides)
 
 
-def with_boss(state, *, hp, max_hp=1_200_000):
-    boss = replace(state.opponents[0], hp=hp, max_hp=max_hp, power=0)
+def with_boss(state, *, hp, max_hp=1_200_000, shield=0):
+    # Live snapshots always publish the boss Shield; killshots must cover HP + Shield.
+    boss = replace(state.opponents[0], hp=hp, max_hp=max_hp, power=0, shield=shield)
     return replace(state, opponents=(boss,), participants=(state.player, boss))
 
 
@@ -66,6 +67,44 @@ class G2MeasuredKillshotTests(unittest.TestCase):
         decision = planner2.decide(at_turn(state, 8), (), can_cast=True, missing_mana=0,
                                    missing_rage=0, protection_ratio=None, pass_allowed=True)
         self.assertEqual(decision.step, "GALAXY_G2_FIRE_KILLSHOT_HOLD_LIMIT")
+
+    def test_boss_shield_raises_the_measured_killshot_threshold(self):
+        planner = GlankPlanner()
+        planner.measure.samples = [40_000]
+        board_state = at_turn(t13_state(), 7)
+        predicted = 40_000 * planner.decide(with_boss(board_state, hp=100_000), (), can_cast=True,
+            missing_mana=0, missing_rage=0, protection_ratio=None,
+            pass_allowed=True).facts["shield_effective"]
+        for shield, expected in ((0, True), (predicted, False)):
+            with self.subTest(shield=shield):
+                planner = GlankPlanner()
+                planner.measure.samples = [40_000]
+                decision = planner.decide(with_boss(board_state, hp=predicted - 1, shield=shield), (),
+                    can_cast=True, missing_mana=0, missing_rage=0, protection_ratio=None,
+                    pass_allowed=True)
+                self.assertEqual(decision.step == "GALAXY_G2_FIRE_MEASURED_KILLSHOT", expected)
+                self.assertEqual(decision.facts["boss_effective_hp"], predicted - 1 + shield)
+
+    def test_unpublished_boss_shield_cannot_certify_a_killshot(self):
+        planner = GlankPlanner()
+        planner.measure.samples = [40_000]
+        decision = planner.decide(with_boss(at_turn(t13_state(), 7), hp=1, shield=None), (),
+            can_cast=True, missing_mana=0, missing_rage=0, protection_ratio=None, pass_allowed=True)
+        self.assertNotEqual(decision.step, "GALAXY_G2_FIRE_MEASURED_KILLSHOT")
+        self.assertIsNone(decision.facts["boss_effective_hp"])
+
+    def test_the_per_shield_bound_keeps_the_smallest_recorded_sample(self):
+        measure = CastMeasure()
+        for turn, (before, after) in enumerate(((900_000, 500_000), (500_000, 50_000), (800_000, 350_000),
+                (700_000, 250_000), (600_000, 150_000), (500_000, 40_000))):
+            first = with_boss(at_turn(t13_state(), 10 + 2 * turn), hp=before)
+            measure.observe(first, first.opponents[0])
+            measure.fired(first, first.opponents[0], 10)
+            second = with_boss(at_turn(t13_state(), 11 + 2 * turn), hp=after)
+            measure.observe(second, second.opponents[0])
+        self.assertEqual(len(measure.samples), 4)
+        self.assertEqual(measure.value(), 40_000)
+        self.assertEqual(measure.sample_count(), 6)
 
     def test_unknown_measured_damage_keeps_the_declared_fire_chain(self):
         planner = GlankPlanner()

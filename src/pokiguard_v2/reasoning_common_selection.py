@@ -245,12 +245,16 @@ class CommonSelectionBridge:
             return self.admission.context if type(target_pid) is int and target_pid>0 and shared_runtime is True else 'PRODUCTION_GATED'
         return CONTEXT if target_pid==0 and shared_runtime is True else 'PRODUCTION_GATED'
 
-    def _record(self,reason,checkpoint,now_ns):
+    def _record(self,reason,checkpoint,now_ns,exception=None):
         self.counts[reason]+=1;self.sequence+=1
-        ok=self.diagnostics.enqueue(encode_event('reasoning.common_selection',self.sequence,dict(run_id=self.run_id),
-            dict(reason=reason,checkpoint=checkpoint,existing_preflight_required=True,dispatch=False)))
+        detail=dict(reason=reason,checkpoint=checkpoint,existing_preflight_required=True,dispatch=False)
+        if exception is not None:detail.update(exception_detail(exception))
+        ok=self.diagnostics.enqueue(encode_event('reasoning.common_selection',self.sequence,dict(run_id=self.run_id),detail))
         if not ok:self.disabled=True
         return ok
+
+    def _record_fault(self,reason,checkpoint,now_ns,exception):
+        return self._record(reason,checkpoint,now_ns,exception=exception)
 
     def observe(self,state,config,*,observed_ns,read_end_ns,context):
         self.generation+=1 # Even identical-source re-observation supersedes an old offer.
@@ -465,12 +469,22 @@ def create_common_bridge(*,enabled=False,admission=None,diagnostics=None,**kwarg
     return CommonSelectionBridge(enabled=True,admission=admission,diagnostics=diagnostics,**kwargs)
 
 
+def exception_detail(exc):
+    """Bounded fault label: exception class and innermost frame (file name, line, function)."""
+    import traceback
+    try:
+        frame=traceback.extract_tb(exc.__traceback__)[-1]
+        where=f'{frame.filename.replace(chr(92),"/").rsplit("/",1)[-1]}:{frame.lineno}:{frame.name}'[:96]
+    except Exception:where=None
+    return dict(exception=type(exc).__name__[:64],exception_at=where)
+
+
 def observe_common_safely(adapter,*args,**kwargs):
     if type(adapter) is not CommonSelectionBridge:return False
     try:return adapter.observe(*args,**kwargs)
-    except Exception:
+    except Exception as exc:
         adapter.disabled=True
-        try:adapter._record('COMMON_OBSERVATION_EXCEPTION','OBSERVE',time.perf_counter_ns())
+        try:adapter._record('COMMON_OBSERVATION_EXCEPTION','OBSERVE',time.perf_counter_ns(),exception=exc)
         except Exception:pass
         return False
 
@@ -478,9 +492,9 @@ def observe_common_safely(adapter,*args,**kwargs):
 def await_common_safely(adapter,*args,**kwargs):
     if type(adapter) is not CommonSelectionBridge:return 'SKIPPED'
     try:return adapter.await_decision(*args,**kwargs)
-    except Exception:
+    except Exception as exc:
         adapter.disabled=True
-        try:adapter._record('COMMON_DECISION_EXCEPTION','DECISION',time.perf_counter_ns())
+        try:adapter._record('COMMON_DECISION_EXCEPTION','DECISION',time.perf_counter_ns(),exception=exc)
         except Exception:pass
         return 'FALLBACK'
 

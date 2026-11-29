@@ -15,6 +15,10 @@ from .boss_threat import state_boss_threat
 DECLARED_TIERS = ((9, 500000), (10, 700000), (11, 1000000), (12, 1500000), (13, 2000000))
 # Shared CastMeasure registry key for the live route's cross-match G4 samples.
 G4_MEASURE_KEY = 'GALAXY_SHADOW_SWORD'
+# One sample of a tier can still carry Sword damage from an unseen refill
+# cascade (live tier-9 drops ranged 0.87M..3.1M), so a kill needs at least two
+# samples of that exact tier.
+G4_KILL_MIN_SAMPLES = 2
 
 
 def milestone(units):
@@ -101,16 +105,22 @@ def plan_g4(state, moves, *, reasoning=False, budget_ms=150, clock=time.perf_cou
     # triggers. Tiers are flat, so only the exact tier's samples count; nothing
     # is interpolated between declared milestones.
     per_tier = {}
+    per_tier_counts = {}
     measured_casts = 0
     measured_evolved = False
+    def tier_key(t):
+        return type(t) is int or (type(t) is str and t.isdigit())
     if type(measured) is dict:
         raw_tiers = measured.get('per_tier')
         if type(raw_tiers) is dict:
             # Facts reach the worker through JSON, where int keys arrive as
             # digit strings; accept both so host and worker agree.
             per_tier = {int(t): v for t, v in raw_tiers.items()
-                if (type(t) is int or (type(t) is str and t.isdigit()))
-                and type(v) in (int, float) and v > 0}
+                if tier_key(t) and type(v) in (int, float) and v > 0}
+        raw_counts = measured.get('counts')
+        if type(raw_counts) is dict:
+            per_tier_counts = {int(t): v for t, v in raw_counts.items()
+                if tier_key(t) and type(v) is int and v > 0}
         measured_casts = measured['casts'] if type(measured.get('casts')) is int else 0
         measured_evolved = measured.get('evolved') is True
     if not moves:
@@ -121,6 +131,12 @@ def plan_g4(state, moves, *, reasoning=False, budget_ms=150, clock=time.perf_cou
     critical = fill is not None and fill <= .30
     boss = next((a for a in state.opponents if a.is_boss), None)
     boss_abs_hp = getattr(boss, 'hp', None)
+    boss_shield = getattr(boss, 'shield', None)
+    # S01/S20: recorded BLOCK steps show boss Shield absorbs damage before HP, so
+    # a kill must cover HP + Shield; an unpublished Shield cannot certify one.
+    boss_effective_hp = (boss_abs_hp + boss_shield
+        if type(boss_abs_hp) is int and boss_abs_hp > 0
+            and type(boss_shield) is int and boss_shield >= 0 else None)
     def fraction(actor, value, cap):
         n, d = getattr(actor, value, None), getattr(actor, cap, None)
         return n/d if type(n) is int and type(d) is int and d > 0 else None
@@ -177,8 +193,20 @@ def plan_g4(state, moves, *, reasoning=False, budget_ms=150, clock=time.perf_cou
     def protection_rank(m):
         return (-protection(m)['combined'], combo_rank(m), fallback_rank(m))
 
-    killers = ()
-    if needs_mana and mana_moves:
+    def certified_kill(m):
+        tier = stats[m.move]['declared_milestone']
+        return bool(tier and per_tier_counts.get(tier, 0) >= G4_KILL_MIN_SAMPLES
+            and per_tier.get(tier, -1) >= boss_effective_hp)
+    # S01: a proven kill ends the match before the boss acts, so every legal
+    # move is considered (its known boss Sword reply never happens) and the kill
+    # precedes evolution, protection and setup.
+    killers = (tuple(m for m in moves if certified_kill(m))
+        if per_tier and boss_effective_hp is not None else ())
+    if killers:
+        selected = min(killers, key=lambda m: (risk(m),
+            -stats[m.move]['declared_milestone'], -m.total.total_effective, m.move))
+        step = 'MEASURED_KILLTRIGGER'
+    elif needs_mana and mana_moves:
         selected = min(mana_moves, key=mana_rank); step = 'EVOLUTION_MANA'
     elif evolution_pending:
         if pressure and any(health(m) > 0 or m.total.effective(GemType.SHIELD) > 0 for m in pool):
@@ -188,21 +216,13 @@ def plan_g4(state, moves, *, reasoning=False, budget_ms=150, clock=time.perf_cou
         else:
             selected = min(pool, key=fallback_rank); step = 'EVOLUTION_BOARD_PROGRESS'
     elif activated:
-        # A tier measured at or above the boss's live HP is a proven kill only
-        # for that exact tier; unmeasured tiers stay on the declared ranking.
-        if per_tier and type(boss_abs_hp) is int:
-            killers = tuple(m for m in activated
-                if per_tier.get(stats[m.move]['declared_milestone'], -1) >= boss_abs_hp)
-        if killers:
-            selected = min(killers, key=lambda m: (risk(m),
-                -stats[m.move]['declared_milestone'], -m.total.total_effective, m.move))
-            step = 'MEASURED_KILLTRIGGER'
-        else:
-            selected = min(activated, key=combo_rank); step = 'TRIGGER'
+        # Only an exact measured tier certifies a kill; unmeasured tiers keep
+        # the declared ranking.
+        selected = min(activated, key=combo_rank); step = 'TRIGGER'
     else:
         selected = min(pool, key=fallback_rank); step = 'BEST_AVAILABLE'
     future = {}; work = _Budget(budget_ms, clock); exhausted = False
-    if reasoning and not evolution_pending:
+    if reasoning and not evolution_pending and not killers:
         # Refills can still create threats even when this known board has no
         # Sword reply. This is a ranking preference, never a safety certificate.
         healed_trigger = tuple(m for m in activated if stats[m.move]['lifesteal_opportunity'])
@@ -238,7 +258,11 @@ def plan_g4(state, moves, *, reasoning=False, budget_ms=150, clock=time.perf_cou
     facts = dict(mode='REASONING' if reasoning else 'BASIC', legal_moves=len(moves),
         trigger_candidates=len(activated), hp_fraction=fill, selected=stats[selected.move],
         **({'measured_casts': measured_casts, 'measured_damage_per_tier': dict(per_tier),
-            'measured_bound': 'BOSS_HP_DROP_LOWER_BOUND_ZERO_SWORD_TRIGGER_ONLY',
+            'measured_samples_per_tier': dict(per_tier_counts),
+            'measured_contaminated': measured.get('contaminated') if type(measured.get('contaminated')) is int else None,
+            'measured_bound': 'RUN_MIN_BOSS_HP_DROP_ZERO_SWORD_TRIGGER_ONLY',
+            'kill_min_samples': G4_KILL_MIN_SAMPLES, 'kill_effective_hp': boss_effective_hp,
+            'kill_precedence': 'S01_PROVEN_KILL_BEFORE_EVOLUTION_PROTECTION_SETUP',
             'killtrigger_candidates': len(killers), 'boss_evolve_observed': measured_evolved}
             if type(measured) is dict else {}),
         foundation='ROUTE_GOAL_WITH_MINIMUM_KNOWN_SWORD_REPLY',

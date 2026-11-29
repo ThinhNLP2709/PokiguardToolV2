@@ -112,10 +112,37 @@ Never hard-code ASLR-dependent absolute runtime addresses.
 
 ## Verification
 
-- Offline gate: `python scripts/ci_offline.py` (624 tests after U1, about 100 s).
+- Offline gate: `python scripts/ci_offline.py` (690 tests on 29/11/2026, about 110 s).
+  It loads only the modules listed in `scripts/ci_offline.py` (52 of 241). About 23 reasoning
+  modules outside it fail on historical source pins, old fixture configs or local logs/artifacts
+  that predate 23/11/2026; they are not gate regressions. Put new regression tests in a gated
+  module.
 - One test module needs `PYTHONPATH=<repo>;<repo>\src`, e.g.
   `python -m unittest tests.test_reasoning_u1_bench`.
 - Same-board bench/timing: `python tools/reasoning_u1_bench.py corpus|run|compare|timing|freeze`
   (see `docs/opus/reports/U1_report.md`).
 - Any added or changed `.py` under `src/`, `tools/` or `tests/` changes the source fingerprint that
   pins source-mode reasoning profiles; report the new fingerprint.
+
+## Live reasoning session (source mode)
+
+Full recipe: `docs/opus/HANDOFF_20261126.md`. Pitfalls seen on 29/11/2026:
+
+- Launch `tools/desktop_ui.py` with `--preferences <session>/preferences.json`; without it the game
+  location is empty and Start is rejected. `--artifacts` must be a new directory.
+- Redirect the UI's stdout/stderr to a file. Piping into `head` closes stdout and the controller's
+  `print(..., flush=True)` raises `OSError [Errno 22]` at match entry.
+- A calibration request is single-use and expires after about 2 hours; create it only when the user
+  is ready in the boss room.
+- `qualify_common_reasoning.py --assistant-baseline <session dir> --same-source --output-dir <new dir>`.
+- Install the whole bundle from `prepare_reasoning_run` (`common.json`, `control_export.json`,
+  `qualification.json`, `raw/`) into `<session>/reasoning/data/preferences/reasoning_acceptance/`.
+  Copying only `common.json` makes the profile load fail (`UI_REASONING_PROFILE_ValueError`) and the
+  whole run silently plays BASIC.
+- `prepare_control` writes calibration preferences (1 match, reasoning off). For the reasoning run set
+  `target_completed_matches`/`max_match_attempts`, `ai.reasoning_enabled: true`, and keep
+  `intelligence: "basic"` (the `reasoning` value is rejected by config validation). Launch with
+  `POKIGUARD_V2_DATA_ROOT=<session>/reasoning/data`.
+- After the run, check `galaxyReasoningEnabled: true` in every match's `auto_controller_started`
+  and `faulted: false` in the UI reasoning session's `watermarks.json`. One bridge exception faults
+  the session and every later match falls back to BASIC.

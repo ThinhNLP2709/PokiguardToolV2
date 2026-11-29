@@ -11,9 +11,19 @@ from pathlib import Path
 from .reasoning_settings import AIStatus, FrozenAIIntent
 
 
+def per_pet_options(intent, *, g4):
+    """Options for the synchronous per-pet tactics; no worker or selection adapter."""
+    if g4:
+        return {"galaxy_reasoning": True, "g4_reasoning_budget_ms": min(250, intent.settings.budget_ms)}
+    return {"galaxy_reasoning": True}
+
+
 class GalaxyReasoningSession:
-    def __init__(self, config, *, directory, observer):
+    def __init__(self, config, *, directory, observer, fallback_reason=None):
         self.intent = FrozenAIIntent.freeze(config)
+        # Set when a calibrated common profile exists but cannot load: the
+        # per-pet tactics still run instead of BASIC, and the cause is kept.
+        self.fallback_reason = None if fallback_reason is None else str(fallback_reason)[:160]
         self.directory = Path(directory)
         self.observer = observer
         self.closed = threading.Event()
@@ -36,7 +46,9 @@ class GalaxyReasoningSession:
         (self.directory / "session.json").write_text(json.dumps(dict(
             kind="G4_COMBO_BOARD_TACTICS" if self.g4 else "GALAXY_PER_PET_TACTICS", farm_run_id=farm_run_id,
             farm_directory=str(Path(directory).resolve()), config_id=self.intent.config_id,
-            common_worker=False, input_authority=False), indent=2), encoding="utf-8")
+            common_worker=False, input_authority=False,
+            **({"common_profile_fallback": self.fallback_reason} if self.fallback_reason else {})),
+            indent=2), encoding="utf-8")
         self.bound = True
         self._publish("WAITING", "UI_REASONING_G4_WAITING_COMBAT" if self.g4 else "UI_REASONING_GALAXY_WAITING_COMBAT")
 
@@ -44,10 +56,12 @@ class GalaxyReasoningSession:
         if not self.bound or self.stopped:
             return {}
         if self.g4:
-            self._publish("REASONING", "UI_REASONING_G4_READY")
-            return {"galaxy_reasoning": True, "g4_reasoning_budget_ms": min(250, self.intent.settings.budget_ms)}
-        self._publish("REASONING", "UI_REASONING_GALAXY_PETS_READY")
-        return {"galaxy_reasoning": True}
+            self._publish("REASONING", "UI_REASONING_G4_PER_PET_FALLBACK" if self.fallback_reason
+                else "UI_REASONING_G4_READY")
+            return per_pet_options(self.intent, g4=True)
+        self._publish("REASONING", "UI_REASONING_GALAXY_PER_PET_FALLBACK" if self.fallback_reason
+            else "UI_REASONING_GALAXY_PETS_READY")
+        return per_pet_options(self.intent, g4=False)
 
     def stop(self):
         if self.stopped:
