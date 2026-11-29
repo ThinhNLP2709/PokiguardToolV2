@@ -214,8 +214,31 @@ Chênh lệch trung bình mỗi nước (Suy luận − BASIC), chỉ các nư�
   tiến hóa, shared-store giữ số đo qua planner mới); fixture u4 cập nhật after_sha256 cho
   galaxy_glank/galaxy_cycle/basic_policy + record mới cho basic_auto_bot (kèm cặp
   `skill_isolation_*_ast_sha256`). **677/677 test đạt.**
-- Chưa verify lại live sau sửa detector + shared measures: cần hiệu chuẩn mới + 1 run G2 khi
-  user sẵn sàng.
+
+## 3j. Verify live sau sửa detector + shared measures (29/11/2026, run `3589e51e`, Argilpus lv170)
+
+- Phiên `u4c_galaxy_20261129_1206`, fingerprint source `9cb6b085`: hiệu chuẩn WIN 0 lỗi 15 mẫu,
+  qualification 14/14 gates, profile `d_u1_rules` bật, cap 5 trận, user bấm Start.
+- **Kết quả: 5/5 WIN**, lượt local 18/18/7/25/21 (trung bình ~18 vs ~50 ở run trước),
+  `pet_skill_immediate_kills: 1` ở **cả 5 trận**, 0 lỗi đọc/input/recovery (`read_errors: 0`).
+- **Shared measure xuyên trận — hoạt động:** trận 1 đo `measured_damage_per_shield = 36.000`
+  (`measured_casts: 1`); trận 2–5 có sẵn `measured_casts: 1` ngay từ quyết định đầu — số đo
+  trận nhử sống qua các trận sau đúng mục tiêu (không đo lại mỗi trận).
+- **Detector tiến hóa — hoạt động:** `boss_evolve_observed` → true ở trận 1 lượt 25 (boss tiến
+  hóa từ đòn đánh thường trước cast đầu).
+- **Kill-shot — hoạt động:** `GALAXY_G2_FIRE_MEASURED_KILLSHOT` ×3 (trận 1, 4, 5). Trận 4:
+  dự đoán 1.224.000 (34 Khiên) vs boss ~835k → giết luôn; trận 5: 936.000 (26 Khiên) vs ~850k.
+  Trận 4 và 5 boss **chết ngay từ ~69–70% máu — không kịp tiến hóa** (`boss_evolve_observed`
+  giữ false cả trận), đúng ý "oneshot để boss không tiến hóa": vì vậy trận ngắn hơn hẳn —
+  mất hẳn phần đánh lại sau khi boss hồi 80%.
+- `SWORD_RAGE_CAPPED` không xuất hiện — đúng: trận 2 rage chạm 250 nhưng `boss_evolve_observed`
+  false cả trận (boss chết trước khi tiến hóa) → điều kiện "chỉ sau khi boss đã tiến hóa" chặn đúng.
+- `killshot_holds` giữ 0 — không cần giữ nhịp: chiến thuật giữ-Khiên sẵn có tự tích Khiên tới
+  ngưỡng giết, killshot bắn ngay khi dự đoán ≥ HP.
+- Branch coverage gộp: REASONING_COMMON_SWAP 15, EVOLVE 19, GALAXY_LEGAL_FALLBACK 19,
+  GALAXY_*_RISK_ACCEPTED 20, SHIELD 13, FIRE_PROTECTION 2, FIRE_MEASURED_KILLSHOT 3.
+- Kết luận: hai sửa đổi (detector + shared measures) **verify xong trên live**; cơ chế
+  "trận đầu nhử → trận sau dùng số đo để oneshot trước khi boss tiến hóa" chạy đúng.
 
 ## 3. Còn lại / cần user
 
