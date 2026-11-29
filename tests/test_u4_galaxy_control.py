@@ -15,7 +15,7 @@ from pokiguard_v2.desktop_preferences import DesktopPreferenceStore
 class GalaxyControlTests(unittest.TestCase):
     def control(self, **changes):
         # A real saved Mega session config, switched to the G4 passive route (Galaxy, no evolution).
-        src = Path(__file__).resolve().parents[1] / 'docs/phase5/artifacts/mega_restart_timing_20261124_165628/preferences.json'
+        src = Path(__file__).resolve().parents[1] / 'tests/fixtures/mega_restart_preferences_20261124.json'
         data = json.loads(src.read_text(encoding='utf-8-sig'))
         data['config'].update(play_style='galaxy_shadow_sword', main_pet='galaxy', evolution='none',
                               damage_card='pet_passive', pet_skill_fire_condition='auto_combo', pet_skill_fire_value=None)
