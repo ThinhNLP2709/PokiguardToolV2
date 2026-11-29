@@ -30,10 +30,15 @@ MEASURED_SAMPLES_MAX = 4
 # A rejected cast leaves no HP drop; expire its observation window instead of
 # attributing a later drop to it.
 PENDING_CAST_STALE_TURNS = 3
-# One large upward boss HP jump inside a match is the boss's one-time
-# evolution heal (observed ≈80% of max). Routine regen stays far below this.
-BOSS_EVOLVE_JUMP_RATIO = 0.15
+# The one-time boss evolution restores to ≈80% of max HP. The observed jump can
+# be far smaller than the heal itself because an intervening cast's damage is
+# masked inside it (live: +8..9% of max landing exactly at 80%). Detect it as a
+# rise landing near-full, or any huge rise; routine regen stays far below both.
+BOSS_EVOLVE_RESTORE_MIN_SHARE = 0.70
+BOSS_EVOLVE_JUMP_SHARE = 0.05
+BOSS_EVOLVE_HUGE_JUMP_SHARE = 0.30
 BOSS_EVOLVE_JUMP_ABSOLUTE = 50_000
+BOSS_EVOLVE_RESTORE_JUMP_MIN = 25_000
 # Bounded wait per cast-ready window when chasing a measured one-shot; a boss
 # that cannot be one-shot still gets the cast after this bound.
 KILLSHOT_HOLD_LIMIT = 8
@@ -47,6 +52,23 @@ class CastMeasure:
     after a few turns so a rejected cast never absorbs a later drop. The one-
     time boss evolution shows up as a large upward HP jump inside a match.
     """
+
+    # Per-process shared measures let per-match planner instances keep the
+    # run's measured damage across attempts. Keyed by pet element so pets never
+    # contaminate each other; the boss signature guard still isolates bosses.
+    _SHARED = {}
+
+    @classmethod
+    def shared(cls, key):
+        measure = cls._SHARED.get(key)
+        if measure is None:
+            measure = cls()
+            cls._SHARED[key] = measure
+        return measure
+
+    @classmethod
+    def shared_store(cls):
+        return cls._SHARED
 
     def __init__(self):
         self.signature = None
@@ -78,10 +100,14 @@ class CastMeasure:
                 self.pending = None
         if boss is not None and type(boss.hp) is int:
             if type(self.prev_hp) is int and boss.hp > self.prev_hp:
-                floor = (boss.max_hp * BOSS_EVOLVE_JUMP_RATIO
-                         if type(boss.max_hp) is int and boss.max_hp > 0
-                         else BOSS_EVOLVE_JUMP_ABSOLUTE)
-                if boss.hp - self.prev_hp >= floor:
+                rise = boss.hp - self.prev_hp
+                max_hp = boss.max_hp if type(boss.max_hp) is int and boss.max_hp > 0 else None
+                restored = (max_hp is not None and boss.hp >= max_hp * BOSS_EVOLVE_RESTORE_MIN_SHARE
+                            and rise >= max(BOSS_EVOLVE_RESTORE_JUMP_MIN,
+                                            int(max_hp * BOSS_EVOLVE_JUMP_SHARE)))
+                huge = (rise >= int(max_hp * BOSS_EVOLVE_HUGE_JUMP_SHARE)
+                        if max_hp is not None else rise >= BOSS_EVOLVE_JUMP_ABSOLUTE)
+                if restored or huge:
                     self.evolved = True
             self.prev_hp = boss.hp
 
@@ -114,11 +140,11 @@ class GlankPlan:
 
 
 class GlankPlanner:
-    def __init__(self):
+    def __init__(self, measure=None):
         self.session = None
         self.deferred_turn = None
         self.last_skill_turn = None
-        self.measure = CastMeasure()
+        self.measure = measure if measure is not None else CastMeasure()
         self.killshot_holds = 0
 
     def decide(self, state, evaluations, *, can_cast, missing_mana, missing_rage,

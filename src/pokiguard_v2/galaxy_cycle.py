@@ -13,12 +13,13 @@ from .boss_threat import state_boss_threat
 
 
 class GalaxyCyclePlanner:
-    def __init__(self):
+    def __init__(self, measure_store=None):
         self.session = None
         self.opening_seen = False
         self.source = None
         self.complete_tool_history = False
         self.last_count = 0
+        self.measure_store = measure_store
         self.measure = CastMeasure()
 
     def observe(self, state):
@@ -35,8 +36,10 @@ class GalaxyCyclePlanner:
         self.measure.observe(state, boss)
 
     def context(self, state, capability, history):
-        self.observe(state)
         profile = current_profile(capability, state.battle.session_key)
+        if self.measure_store is not None and profile is not None and profile.alias in ("G1", "G3"):
+            self.measure = self.measure_store.setdefault(profile.element_type, CastMeasure())
+        self.observe(state)
         if profile is None or profile.alias not in ("G1", "G3"):
             return None
         current_history = history is not None and history.session_key == state.battle.session_key

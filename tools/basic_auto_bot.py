@@ -3512,6 +3512,9 @@ def run(args: argparse.Namespace, *, shared_runtime: SharedCombatRuntime | None 
         ),
         galaxy_reasoning=galaxy_reasoning,
         g4_reasoning_budget_ms=g4_reasoning_budget_ms,
+        # Probed damage evidence must outlive this per-attempt policy instance
+        # so a farm run's later matches reuse what earlier casts measured.
+        shared_measures=True,
     )
     # Production V2 uses only these accepted normal-input calibration values;
     # it no longer depends on a separate PokiguardAuto checkout at runtime.

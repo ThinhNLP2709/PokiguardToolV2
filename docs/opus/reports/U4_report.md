@@ -186,6 +186,37 @@ Chênh lệch trung bình mỗi nước (Suy luận − BASIC), chỉ các nư�
 - Phân tích: `temp/reasoning/u1_bench_20261124/g2_trial_analysis.py` (+ `.json`), artifacts
   `docs/phase5/artifacts/u4c_galaxy_20261128_014240/`.
 
+## 3i. Verify live bản G2 đo-sát-thương (29/11/2026, run `b722447b`, Argilpus lv170)
+
+- Hiệu chuẩn mới (sau khi source đổi): 1 trận BASIC, 13 lượt, 12 mẫu timing, 0 lỗi, file lớn nhất 7,3 MB.
+- Profile Suy luận: `READY_FOR_REASONING_TRIAL`, fingerprint source `58684aba`, `d_u1_rules` bật,
+  routing lõi chung cho galaxy = true. User tự bấm Start; tool tự đánh 5 trận rồi dừng.
+- **Kết quả: 5/5 WIN** (lượt 25/47/49/83/47), 0 lỗi đọc/input/recovery. `pet_skill_attempts` 3/3
+  perfect ở trận có đo.
+- **Cơ chế đo chạy đúng live:** `measured_damage_per_shield` = 35.423–38.021 (4 trận đo được) —
+  khớp cận dưới ~36.000; `predicted_skill_damage` dùng hệ số đo × Khiên hiệu dụng.
+- **`GALAXY_G2_FIRE_MEASURED_KILLSHOT` xuất hiện thật** ở trận 3 (`M_7ffc15a6`, lượt 49): 16 điểm
+  Khiên hiệu dụng → dự đoán 566.769 ≥ HP boss → skill giết luôn (`pet_skill_immediate_kills: 1`).
+- Hai lỗi phát hiện từ run và đã sửa:
+  1. **Detector tiến hóa bỏ sót:** cả 5 trận boss đều tiến hóa (hồi về đúng 80% max: 970.053/974.741)
+     nhưng `boss_evolve_observed` luôn false vì cú nhảy quan sát chỉ ~8–9,5% max (sát thương cast bị
+     heal nuốt, dưới ngưỡng 15%). Sửa: nhận diện bằng dấu hiệu "HP nhảy về gần đầy" (≥70% max và
+     rise ≥ max(25.000, 5% max)) hoặc nhảy ≥30% max; regen ~5–10k vẫn dưới ngưỡng.
+  2. **Số đo không qua được các trận:** farm controller tạo engine/planner mới mỗi attempt
+     (`farm_run_tool.run` per attempt) nên `measured_casts` về 0 mỗi trận — vi phạm mục tiêu
+     "trận đầu nhử → trận sau dùng". Sửa: `CastMeasure.shared(key)`/`shared_store()` registry
+     trong process, key theo element pet, vẫn ghim `boss.max_hp`; bật qua
+     `BasicPolicyEngine(shared_measures=True)` chỉ trên đường live (`basic_auto_bot.run`) —
+     test và engine mặc định giữ measure riêng, không rò rỉ.
+- `SWORD_RAGE_CAPPED` chưa xuất hiện: rage capped nhiều lần nhưng Mana không phải tài nguyên thiếu
+  duy nhất (đúng điều kiện), đồng thời `evolved` chưa được detect trước bản sửa.
+- Sau sửa: +3 test (`test_u4_g2_measured` → 11 test: heal-bị-nuốt, regen/heal-thường không phải
+  tiến hóa, shared-store giữ số đo qua planner mới); fixture u4 cập nhật after_sha256 cho
+  galaxy_glank/galaxy_cycle/basic_policy + record mới cho basic_auto_bot (kèm cặp
+  `skill_isolation_*_ast_sha256`). **677/677 test đạt.**
+- Chưa verify lại live sau sửa detector + shared measures: cần hiệu chuẩn mới + 1 run G2 khi
+  user sẵn sàng.
+
 ## 3. Còn lại / cần user
 
 - **U4c (offline, làm tiếp):** schema `common_problem.v2` đọc được v1; đưa G4 (`galaxy_shadow_sword`) vào lõi chung

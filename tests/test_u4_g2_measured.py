@@ -126,6 +126,9 @@ class G2CappedRageSwordTests(unittest.TestCase):
 
 
 class CastMeasureTests(unittest.TestCase):
+    def setUp(self):
+        CastMeasure._SHARED.clear()
+
     def test_cycle_planner_measures_each_cast_and_marks_the_evolution(self):
         planner = GalaxyCyclePlanner()
         first = with_boss(at_turn(t13_state(), 7), hp=300_000)
@@ -137,6 +140,52 @@ class CastMeasureTests(unittest.TestCase):
         evolved = with_boss(at_turn(t13_state(), 9), hp=960_000)
         planner.observe(evolved)
         self.assertTrue(planner.measure.evolved)
+
+    def test_evolution_heal_masked_by_cast_damage_is_still_detected(self):
+        measure = CastMeasure()
+        # Live Argilpus: pre-cast 71%, post-evolve exactly 80% of 1,212,567.
+        pre = with_boss(at_turn(t13_state(), 7), hp=864_239, max_hp=1_212_567)
+        measure.observe(pre, pre.opponents[0])
+        post = with_boss(at_turn(t13_state(), 8), hp=970_053, max_hp=1_212_567)
+        measure.observe(post, post.opponents[0])
+        self.assertTrue(measure.evolved)
+
+    def test_routine_regen_or_a_partial_heal_is_not_the_evolution(self):
+        measure = CastMeasure()
+        high = with_boss(at_turn(t13_state(), 7), hp=970_053, max_hp=1_212_567)
+        measure.observe(high, high.opponents[0])
+        regen = with_boss(at_turn(t13_state(), 8), hp=975_678, max_hp=1_212_567)
+        measure.observe(regen, regen.opponents[0])
+        self.assertFalse(measure.evolved)
+        low = with_boss(at_turn(t13_state(), 9), hp=400_000, max_hp=1_212_567)
+        measure.observe(low, low.opponents[0])
+        partial = with_boss(at_turn(t13_state(), 10), hp=520_000, max_hp=1_212_567)
+        measure.observe(partial, partial.opponents[0])
+        self.assertFalse(measure.evolved)
+
+    def test_shared_measures_carry_probed_damage_across_match_planners(self):
+        store = CastMeasure.shared_store()
+        first_match = GlankPlanner(measure=CastMeasure.shared("GALAXY_2"))
+        fired = with_boss(at_turn(t13_state(), 7), hp=300_000)
+        decision = first_match.decide(fired, (), can_cast=True, missing_mana=0,
+                                      missing_rage=0, protection_ratio=None, pass_allowed=True)
+        self.assertEqual(decision.step, "GALAXY_G2_FIRE_NOMINAL_FINISH")
+        drop = with_boss(at_turn(t13_state(), 8), hp=150_000)
+        first_match.decide(drop, (), can_cast=True, missing_mana=0, missing_rage=0,
+                           protection_ratio=None, pass_allowed=True)
+        # The farm controller builds a fresh planner per attempt; the shared
+        # store keeps the probed bound so the next match starts informed.
+        next_match = GlankPlanner(measure=CastMeasure.shared("GALAXY_2"))
+        base = t13_state()
+        other_session = replace(base.battle.session_key, lifecycle_epoch=2, match_id="M_OTHER")
+        later = replace(base, battle=replace(base.battle, session_key=other_session,
+                                             match_id="M_OTHER", turn_number=7))
+        later = with_boss(later, hp=140_000)
+        decision = next_match.decide(later, (), can_cast=True, missing_mana=0,
+                                     missing_rage=0, protection_ratio=None, pass_allowed=True)
+        self.assertEqual(decision.step, "GALAXY_G2_FIRE_MEASURED_KILLSHOT")
+        self.assertEqual(decision.facts["measured_casts"], 1)
+        self.assertIs(store["GALAXY_2"], next_match.measure)
 
     def test_a_rejected_cast_expires_instead_of_absorbing_a_later_drop(self):
         measure = CastMeasure()

@@ -891,19 +891,29 @@ class BasicPolicyEngine:
     """Apply the user-specified BASIC rules in their exact priority order."""
 
     def __init__(self, config: PolicyConfig | None = None, *, galaxy_reasoning: bool = False,
-                 g4_reasoning_budget_ms: int = 150) -> None:
+                 g4_reasoning_budget_ms: int = 150, shared_measures: bool = False) -> None:
         if type(galaxy_reasoning) is not bool:
             raise ValueError("galaxy_reasoning must be bool")
         self.config = config or PolicyConfig()
         if type(g4_reasoning_budget_ms) is not int or not 1 <= g4_reasoning_budget_ms <= 250:
             raise ValueError("G4 setup budget must be 1..250ms")
+        if type(shared_measures) is not bool:
+            raise ValueError("shared_measures must be bool")
         self._g4_reasoning = galaxy_reasoning
         self._g4_budget_ms = g4_reasoning_budget_ms
         self._g4_trace = None
-        from .galaxy_glank import GlankPlanner
+        from .galaxy_glank import CastMeasure, G2_ELEMENT, GlankPlanner
         from .galaxy_cycle import GalaxyCyclePlanner
-        self._glank_planner = GlankPlanner() if galaxy_reasoning else None
-        self._cycle_planner = GalaxyCyclePlanner() if galaxy_reasoning else None
+        # shared_measures opts the live path into per-process probed damage
+        # evidence so a run's measures survive the per-match planner instances
+        # the farm controller creates; tests keep private measures by default.
+        shared = galaxy_reasoning and shared_measures
+        self._glank_planner = (
+            GlankPlanner(measure=CastMeasure.shared(G2_ELEMENT) if shared else None)
+            if galaxy_reasoning else None)
+        self._cycle_planner = (
+            GalaxyCyclePlanner(measure_store=CastMeasure.shared_store() if shared else None)
+            if galaxy_reasoning else None)
         self._skill_trace = PetSkillPolicyContext(
             None, None, None, None, None, None, None, None, None, None, False
         )
