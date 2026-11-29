@@ -13,7 +13,8 @@ from pokiguard_v2.desktop_control_plane import DesktopConfig,DesktopControlPlane
 from pokiguard_v2.desktop_farm_controller import DesktopFarmControllerManager,ControllerLaunch
 from pokiguard_v2.desktop_preferences import DesktopPreferenceStore
 from pokiguard_v2.win32_input import FarmControlHotkeyEdges,BoardInputMode
-from pokiguard_v2.pet_configuration import EvolutionTarget,DamageCardMode,DemonTargetGem
+from pokiguard_v2.pet_configuration import EvolutionTarget,DamageCardMode,DemonTargetGem,MainPetType
+from pokiguard_v2.gameplay_profile import PetSkillFireCondition,AuditionMode
 from pokiguard_v2.reasoning_settings import AISettings
 from pokiguard_v2.reasoning_ui_scope import ui_reasoning_scope_reason
 from pokiguard_v2.reasoning_ui_session import UIReasoningSession,create_ui_reasoning_session
@@ -203,6 +204,32 @@ class BoundedLifecycleTests(unittest.TestCase):
         self.assertEqual({},session.prepare_options());self.assertTrue(session.faulted)
         options['swap_timing_adapter'].stop();options['selection_adapter'].stop()
         session.stop();self.assertTrue(session.wait_closed(5))
+
+    def _galaxy_options(self,style,**kwargs):
+        cfg=config(max_match_attempts=250,play_style=style,**kwargs)
+        session=UIReasoningSession(cfg,self.authority,directory=self.directory/f'ui_{style.value}',
+            observer=Mock(),bridge_factory=self.factory,sink_factory=self.sink_factory)
+        self.addCleanup(lambda s=session:s.wait_closed(5));self.addCleanup(session.stop)
+        session.bind_run('SYNTHETIC_FARM',self.directory/f'farm_{style.value}')
+        options=session.prepare_options()
+        if options:
+            options['swap_timing_adapter'].stop();options['selection_adapter'].stop()
+            wait(lambda:session.bundle is None)
+        return options
+
+    def test_galaxy_reasoning_arms_for_galaxy_and_g4_measured_evidence(self):
+        # galaxy_reasoning drives both G2's incumbent-tactic baseline and G4's shared
+        # passive-tier measure store; without it plan_g4 only has declared tiers.
+        g2=self._galaxy_options(PlayStyle.GALAXY,main_pet=MainPetType.NORMAL,evolution=EvolutionTarget.GALAXY,
+            damage_card=DamageCardMode.PET_SKILL,pet_skill_fire_condition=PetSkillFireCondition.SKILL_COST_READY,
+            audition_mode=AuditionMode.NO_ACTION,pet_skill_fire_value=None)
+        self.assertTrue(g2.get('galaxy_reasoning'),'galaxy')
+        g4=self._galaxy_options(PlayStyle.GALAXY_SHADOW_SWORD,main_pet=MainPetType.GALAXY,evolution=EvolutionTarget.NONE,
+            damage_card=DamageCardMode.PET_PASSIVE,pet_skill_fire_condition=PetSkillFireCondition.AUTO_COMBO,
+            audition_mode=AuditionMode.NO_ACTION,pet_skill_fire_value=None)
+        self.assertTrue(g4.get('galaxy_reasoning'),'galaxy_shadow_sword')
+        plain=self._galaxy_options(PlayStyle.DEMON_AEGIS_FARM)
+        self.assertNotEqual(plain.get('galaxy_reasoning'),True,'demon must stay basic')
 
 
 class ToggleUITests(unittest.TestCase):

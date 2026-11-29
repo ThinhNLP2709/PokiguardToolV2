@@ -152,8 +152,10 @@ class UIReasoningSession:
             self._publish('REASONING','UI_REASONING_READY',force=True)
             options=dict(selection_adapter=bridge,swap_timing_adapter=collector)
             # U4c: Galaxy keeps BASIC's verified per-pet tactics (G1/G2/G3) as the incumbent the
-            # common core must beat; e.g. G2 damage counts Shield left on the board.
-            if self.config.play_style.value=='galaxy':options['galaxy_reasoning']=True
+            # common core must beat; e.g. G2 damage counts Shield left on the board. The same
+            # flag also arms G4's shared passive-tier damage measurement, so galaxy_shadow_sword
+            # must set it too or plan_g4 falls back to declared tiers with no live evidence.
+            if self.config.play_style.value in ('galaxy','galaxy_shadow_sword'):options['galaxy_reasoning']=True
             return options
         except Exception as exc:
             self._fault('UI_REASONING_SETUP_'+type(exc).__name__);return {}
