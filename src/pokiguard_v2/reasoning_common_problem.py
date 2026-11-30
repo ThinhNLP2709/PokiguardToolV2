@@ -5,6 +5,9 @@ from .state import BoardState,CellState,GemType
 
 SCHEMA='pokiguard.reasoning.common_problem.v1'
 VERSION='common_reasoning.v1'
+# U4c: v2 problems (boss knowledge, U5 threat and pack facts) are additive; a v2 reader keeps v1 problems valid
+# and the writer stays v1 so frozen corpora and snapshot ids keep their parity.
+ENGINE_VERSIONS=frozenset((VERSION,'common_reasoning.v2'))
 PROFILES=frozenset(('simple','careful','skill_rush','demon_aegis_farm',
     'mega_icarus_spam_skill','galaxy','bu_win','dinosaur','galaxy_shadow_sword'))
 
@@ -23,7 +26,7 @@ class CommonIntent:
             for v in (self.settings,self.versions,self.scope)),'immutable common intent required')
         require(self.settings.plain().get('play_style',self.profile)==self.profile
             and self.settings.plain().get('intelligence','basic')=='basic','common objective cannot alias current policy')
-        require(self.versions.plain().get('engine')==VERSION,'unsupported common engine version')
+        require(self.versions.plain().get('engine') in ENGINE_VERSIONS,'unsupported common engine version')
         object.__setattr__(self,'_config_hash',digest(self.to_dict()))
 
     @property
