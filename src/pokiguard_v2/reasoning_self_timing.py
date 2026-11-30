@@ -18,6 +18,8 @@ from .reasoning_snapshot import FrozenJSON, digest
 
 SCHEMA = 'pokiguard.reasoning.self_timing.v1'
 MIN_SAMPLES = 8
+# A short first match keeps measuring in the next ones (same run id and sink) up to this bound.
+MAX_MEASURE_MATCHES = 3
 # Host root/fresh/final checks: the qualification caps their sum at 30 ms (measured <= 1.5 ms).
 SELECTOR_RESERVE_MS = 30.0
 HOST_GUARD_MS = 250
@@ -123,7 +125,7 @@ class SelfTimedReasoningSession:
         self.run_id = 'SELF_TIMING:' + digest(dict(config=self.intent.config_id, started=time.time_ns()))[:24]
         self.sink_factory = sink_factory; self.collector_factory = collector_factory
         self.sink = None; self.collector = None; self.inner = None; self.review = None
-        self.farm_directory = None; self.bound = False; self.stopped = False
+        self.farm_directory = None; self.bound = False; self.stopped = False; self.measured_matches = 0
         self.closed = threading.Event(); self.cleanup_ok = True; self.lock = threading.Lock()
 
     def _publish(self, state, reason):
@@ -187,7 +189,19 @@ class SelfTimedReasoningSession:
                 return dict(swap_timing_adapter=self.collector)
             if not getattr(self.collector, 'stopped', True):
                 return {}
-            self.review = self._review()
+            review = self._review()
+            self.measured_matches += 1
+            if (review['reason'] == 'UI_REASONING_SELF_TIMING_TOO_FEW_SAMPLES'
+                    and self.measured_matches < MAX_MEASURE_MATCHES):
+                sequence = getattr(self.collector, 'sequence', 0)
+                self.collector = self._collector()
+                try:
+                    self.collector.sequence = sequence
+                except Exception:
+                    pass
+                self._publish('WAITING', 'UI_REASONING_SELF_TIMING_MEASURING')
+                return dict(swap_timing_adapter=self.collector)
+            self.review = review
             if self.review['status'] != 'ACCEPTED':
                 self._publish('UNSUPPORTED', self.review['reason'])
                 return {}

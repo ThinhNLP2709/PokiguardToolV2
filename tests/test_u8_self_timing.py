@@ -108,6 +108,10 @@ class SessionTests(unittest.TestCase):
         self.assertEqual({}, session.prepare_options())  # same match still running
         collector.stopped = True
         self.write(session, [], [])
+        # Too few samples: keep measuring in the next matches, up to the bound.
+        from pokiguard_v2.reasoning_self_timing import MAX_MEASURE_MATCHES
+        for _ in range(MAX_MEASURE_MATCHES - 1):
+            self.assertEqual({'swap_timing_adapter': collector}, session.prepare_options())
         self.assertEqual({}, session.prepare_options())
         review = json.loads((session.directory / 'self_timing_review.json').read_text())
         self.assertEqual('REJECTED', review['status'])
