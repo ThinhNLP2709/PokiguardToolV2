@@ -148,6 +148,10 @@ class WindowsPackagingTests(unittest.TestCase):
         self.assertIn('"tools.dinosaur_run"', spec)
         self.assertIn('"pokiguard_v2.dinosaur_session"', spec)
         self.assertIn('"pokiguard_v2.input_randomization"', spec)
+        self.assertIn('"pokiguard_v2.reasoning_self_timing"', spec)
+        self.assertIn('"pokiguard_v2/resources/reasoning_model"', spec)
+        self.assertIn('"pack.sig"', spec)
+        self.assertNotIn('.pem', spec)  # the owner's private key never ships
         for forbidden in ("reverse", "cpp2il", "Pokiguard.exe", "GameAssembly.dll"):
             self.assertNotIn(forbidden, spec)
 
@@ -155,8 +159,8 @@ class WindowsPackagingTests(unittest.TestCase):
         script = (ROOT / "scripts" / "build_windows.ps1").read_text(encoding="utf-8")
         self.assertIn("from pokiguard_v2.version import APP_VERSION", script)
         self.assertNotIn(f"APP_BUILD = {APP_BUILD}", script)
-        self.assertEqual(APP_VERSION, "v1.3.7")
-        self.assertEqual(APP_TITLE, "Tool PokiguardV2 - v1.3.7")
+        self.assertEqual(APP_VERSION, "v1.3.8")
+        self.assertEqual(APP_TITLE, "Tool PokiguardV2 - v1.3.8")
 
 
 if __name__ == "__main__":

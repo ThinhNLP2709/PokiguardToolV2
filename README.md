@@ -22,6 +22,12 @@ GitHub Releases và migration tương thích tự phục vụ. Checkpoint Demon:
 `72604edf`. Các gói ZIP dưới đây là bản đã đóng gói trước mốc này, không phải
 bản build lại từ source mới. [Biên bản tích hợp](docs/main_integration_20261122.md).
 
+## Bản phát hành v1.3.8 — Suy luận nâng cấp
+
+Cập nhật trong app từ v1.3.7. Suy luận cho bản EXE tự đo thời gian ở trận đầu (Đơn giản/Cẩn thận/Mega),
+G4/G2 kết liễu theo sát thương đo được trong run, Galaxy/G4 không rơi về Cơ bản khi lõi chung lỗi.
+[Nội dung và kiểm chứng](docs/v1.3.8_release_report.md).
+
 ## Bản phát hành v1.3.7 — B17
 
 Tag `v1.3.7` tạo gói Windows qua CI và Draft Release có manifest cập nhật ký

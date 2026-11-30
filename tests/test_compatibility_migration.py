@@ -416,6 +416,11 @@ class DesktopIsolationTests(unittest.TestCase):
         self.assertEqual('v1.3.7', release['version'])
         self.assertFalse(release['runtime_profile_authority'])
         self.assertEqual({'src/pokiguard_v2/version.py'}, set(release['reviewed_files']))
+        release138 = p.load_json(root / 'tests/fixtures/compatibility/release_138.json')
+        self.assertEqual('pokiguard.compatibility.release-label.v1', release138['schema'])
+        self.assertEqual('v1.3.8', release138['version'])
+        self.assertFalse(release138['runtime_profile_authority'])
+        self.assertEqual({'src/pokiguard_v2/version.py'}, set(release138['reviewed_files']))
         skill = p.load_json(root / 'tests/fixtures/compatibility/active_skill_evidence_20261123.json')
         self.assertEqual('pokiguard.compatibility.active-skill-evidence.v1', skill['schema'])
         self.assertFalse(skill['runtime_profile_authority'])
@@ -455,11 +460,12 @@ class DesktopIsolationTests(unittest.TestCase):
                 self.assertEqual(expected, record['before_sha256'], name)
                 self.assertNotEqual(record['before_sha256'], record['after_sha256'], name)
                 expected = record['after_sha256']
-            if name in release['reviewed_files']:
-                record = release['reviewed_files'][name]
-                self.assertEqual(expected, record['before_sha256'], name)
-                self.assertNotEqual(record['before_sha256'], record['after_sha256'], name)
-                expected = record['after_sha256']
+            for label in (release, release138):  # each release label starts from the previous one
+                if name in label['reviewed_files']:
+                    record = label['reviewed_files'][name]
+                    self.assertEqual(expected, record['before_sha256'], name)
+                    self.assertNotEqual(record['before_sha256'], record['after_sha256'], name)
+                    expected = record['after_sha256']
             if name in skill['reviewed_files']:
                 record = skill['reviewed_files'][name]
                 self.assertEqual(expected, record['before_sha256'], name)

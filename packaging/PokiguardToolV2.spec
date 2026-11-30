@@ -26,6 +26,9 @@ datas = [
         "pokiguard_v2/resources/reference",
     ),
 ]
+# Owner-signed reasoning model pack (U7): public key, pack and signature only.
+datas.extend((str(SRC / "pokiguard_v2/resources/reasoning_model" / name), "pokiguard_v2/resources/reasoning_model")
+             for name in ("pack.json", "pack.sig", "public_key.hex"))
 identity = Path(os.environ['POKIGUARD_PACKAGE_IDENTITY']).resolve()
 datas.extend((str(identity/name),'pokiguard_v2/resources')
              for name in ('package_build.json','package_probe.json','update_build.json'))
@@ -58,6 +61,12 @@ a = Analysis(
         "pokiguard_v2.reasoning_ui_scope",
         "pokiguard_v2.reasoning_ui_profile",
         "pokiguard_v2.reasoning_ui_session",
+        # Lazily imported reasoning modules added in v1.3.8.
+        "pokiguard_v2.reasoning_self_timing",
+        "pokiguard_v2.reasoning_effects",
+        "pokiguard_v2.reasoning_model",
+        "pokiguard_v2.reasoning_refill",
+        "pokiguard_v2.server_event_evidence",
         "pokiguard_v2.packaged_verification",
         "tools.boss_entry",
         "tools.technical_recovery",
