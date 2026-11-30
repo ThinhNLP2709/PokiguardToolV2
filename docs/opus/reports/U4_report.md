@@ -292,6 +292,11 @@ Chênh lệch trung bình mỗi nước (Suy luận − BASIC), chỉ các nư�
 - **Công cụ:** `tools/reasoning_session.py` (calibrate/install/launch). Gate 742/742; 23 module ngoài gate vẫn
   đúng 104 lỗi cũ có từ trước 23/11.
 
+- **E4 chạy thật (30/11, run `b80d0e01`, Mega Icarus pet thường → Mega, No. 11 lv185, không có hồ sơ):** trận 1
+  BASIC tự đo: 8/8 nước sạch, 0 nước thiếu số đo → ACCEPTED (tail 171 ms, input 2.720 ms). Trận 2–3 lõi chung chọn
+  nước (188 lần kiểm hợp lệ, 10 cải thiện nhìn trước, 0 lỗi). 3/3 WIN; trận 4 dừng an toàn vì máy chủ bảo trì.
+  Lưu ý: 8 mẫu vừa đúng ngưỡng; trận 1 quá ngắn thì run giữ Cơ bản.
+
 ## 3. Còn lại / cần user
 
 - **U4c (offline, làm tiếp):** schema `common_problem.v2` đọc được v1; đưa G4 (`galaxy_shadow_sword`) vào lõi chung
