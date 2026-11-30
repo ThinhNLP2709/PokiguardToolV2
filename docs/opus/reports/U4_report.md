@@ -297,6 +297,12 @@ Chênh lệch trung bình mỗi nước (Suy luận − BASIC), chỉ các nư�
   nước (188 lần kiểm hợp lệ, 10 cải thiện nhìn trước, 0 lỗi). 3/3 WIN; trận 4 dừng an toàn vì máy chủ bảo trì.
   Lưu ý: 8 mẫu vừa đúng ngưỡng; trận 1 quá ngắn thì run giữ Cơ bản.
 
+- **G2 chạy thật sau các sửa đổi (30/11, run `fc632a21`, Argilpus lv170, chiến thuật riêng, không hồ sơ):**
+  5/5 WIN, lượt 23/26/52/16/21; `galaxyReasoningEnabled` mọi trận. Cận dưới sát thương mỗi Khiên giữ nguyên
+  35.766 qua cả run (min cả run); 3 lần đo; không kill đo được (HP hiệu dụng boss còn cao). Kiểm Chưởng D-U6
+  chạy mỗi lượt: luôn `NOT_LETHAL`, nên không chặn giữ skill. Tin mới `MATCH_SKILL_CAST`
+  (`skillType: GALAXY_2`, `skillCardId: 21`, không có sát thương) báo skill của ta; chưa thấy skill boss.
+
 ## 3. Còn lại / cần user
 
 - **U4c (offline, làm tiếp):** schema `common_problem.v2` đọc được v1; đưa G4 (`galaxy_shadow_sword`) vào lõi chung
