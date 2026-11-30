@@ -41,5 +41,16 @@ class BossEntryTests(unittest.TestCase):
         self.assertEqual('HEURISTIC', result['200']['support'])
 
 
+
+class DrainEntryTests(unittest.TestCase):
+    def test_stolen_amount_per_drain_cell_by_resource(self):
+        from tools.reasoning_lab.boss_entries import drain_entries
+        samples = {'MANA': {'fit': [30.0] * 12, 'holdout': [31.0] * 11}, 'POWER': {'fit': [20.0] * 3, 'holdout': []}}
+        result = drain_entries(samples)
+        self.assertEqual('EMPIRICAL_VALIDATED', result['MANA']['support'])
+        self.assertEqual([30.0, 31.0], result['MANA']['per_cell'])
+        self.assertEqual('HEURISTIC', result['POWER']['support'])
+
+
 if __name__ == '__main__':
     unittest.main()

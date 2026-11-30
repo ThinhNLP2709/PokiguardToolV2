@@ -81,9 +81,46 @@ def main():
     parser.add_argument('--logs', nargs='+', required=True); parser.add_argument('--out', required=True)
     args = parser.parse_args()
     files = [f for d in args.logs for f in glob.glob(str(Path(d) / '**/combat.jsonl'), recursive=True)]
-    payload = dict(boss_card_cast=entries(scan(files)), files=len(files))
+    payload = dict(boss_card_cast=entries(scan(files)), drain=drain_entries(scan_drain(files)), files=len(files))
     Path(args.out).write_text(json.dumps(payload, indent=2), encoding='utf-8')
     print(json.dumps(payload, indent=2)[:2000])
+
+
+
+def scan_drain(files):
+    """Our Drain moves: stolen amount per destroyed Drain cell, per stolen resource (MANA/POWER)."""
+    out = {}
+    for path in files:
+        for raw in Path(path).read_text(encoding='utf-8').splitlines():
+            try:
+                row = json.loads(raw)
+            except ValueError:
+                continue
+            evidence = ((row.get('combatOutcome') or {}).get('evidence') or {})
+            if row.get('event') != 'dispatcher_combat_outcome' or evidence.get('actor_identity') == 'BOSS':
+                continue
+            cells = (evidence.get('destroyed_by_tag') or {}).get('trang Dot')
+            steals = [s for s in evidence.get('steps', []) if s.get('kind') == 'STEAL' and s.get('source') != 'BOSS']
+            if type(cells) is not int or cells <= 0 or not steals:
+                continue
+            split = 'holdout' if _holdout(evidence.get('match_id')) else 'fit'
+            for step in steals:
+                kind = str(step.get('steal_type') or 'UNKNOWN')
+                if type(step.get('amount')) is int:
+                    out.setdefault(kind, {'fit': [], 'holdout': []})[split].append(step['amount'] / cells)
+    return out
+
+
+def drain_entries(samples):
+    """Per-cell stolen amount bounds; validated only when both halves agree on the range."""
+    result = {}
+    for kind, halves in samples.items():
+        values = halves['fit'] + halves['holdout']
+        agree = (len(halves['fit']) >= MIN_SAMPLES and len(halves['holdout']) >= MIN_SAMPLES
+                 and abs(max(halves['fit']) - max(halves['holdout'])) <= TOLERANCE * max(values))
+        result[kind] = dict(support='EMPIRICAL_VALIDATED' if agree else 'HEURISTIC', samples=len(values),
+                            per_cell=[min(values), max(values)], key='STOLEN_PER_DESTROYED_DRAIN_CELL')
+    return result
 
 
 if __name__ == '__main__':
