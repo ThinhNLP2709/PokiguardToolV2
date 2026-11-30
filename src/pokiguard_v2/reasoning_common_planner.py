@@ -512,7 +512,7 @@ def _g4_choice(problem,facts,clock):
         passive_active=problem.intent.settings.plain().get('main_pet')=='galaxy' or evolved,
         evolution_pending=pending,evolution_mana_cost=evolution.get('mana_cost') if pending else None,evolved=evolved,
         measured=facts.get('g4_measured'),boss_turn_rules=facts.get('u5_rules') is True,
-        boss_tier=_declared_tier(facts))
+        boss_tier=_declared_tier(facts),drain_per_cell=_drain_bound(facts))
     diag=dict(g4_step=plan.step,g4_source='PLAN_G4_REASONING_ON_COMMON_FACTS')
     if plan.selected is None:return None,diag
     first,second=plan.selected.move.first,plan.selected.move.second
@@ -524,6 +524,13 @@ def _declared_tier(facts):
     threat=facts.get('boss_card_threat')
     tier=threat.get('tier') if type(threat) is dict else None
     return tier if type(tier) is str else None
+
+
+def _drain_bound(facts):
+    """Mana stolen per destroyed Drain cell from the pinned signed pack (frozen into facts), or None."""
+    value=facts.get('drain_per_cell')
+    return tuple(value) if type(value) in (list,tuple) and len(value)==2 and all(
+        type(v) in (int,float) and v>=0 for v in value) and value[0]<=value[1] else None
 
 
 def _evolution_need(facts):

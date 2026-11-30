@@ -249,6 +249,12 @@ def build_problem(value,*,run_id,generation,observed_ns,read_end_ns,demon_geomet
         own_stats=facts['self'] if type(facts.get('self')) is dict else {}
         facts['u5_rules'] = True
         facts['boss_card_threat'] = card_threat(boss_stats, own_stats, tier=None if tier==UNKNOWN else tier)
+        # Drain amount per cell only from an owner-signed pinned pack (U7/U9); absent -> UNKNOWN.
+        from .reasoning_model import pinned_value
+        drain = pinned_value('drain_per_cell', style=config.play_style.value)
+        mana = drain.get('mana') if type(drain) is dict else None
+        if type(mana) is dict and type(mana.get('per_cell')) is list:
+            facts['drain_per_cell'] = list(mana['per_cell'])
     board=tuple(tuple((c.gem.value,c.multiplier) for c in row) for row in state.board.cells)
     intent=CommonIntent(config.play_style.value,FrozenJSON.of(jsonable(config)),
         FrozenJSON.of(dict(engine=VERSION)),FrozenJSON.of(dict(kind='COMMON_STRUCTURAL_MODEL_NOT_DAMAGE_AUTHORITY')))

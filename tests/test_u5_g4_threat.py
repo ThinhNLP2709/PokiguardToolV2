@@ -86,5 +86,29 @@ class U5ProblemFactsTests(unittest.TestCase):
         self.assertIs(False, _profile_trial_rules(None, object(), 'u5_rules'))
 
 
+
+class CardDenialTests(unittest.TestCase):
+    def test_a_drain_that_may_pull_the_boss_below_cost_blocks_a_lethal_card(self):
+        from pokiguard_v2.state import GemType
+        seen = 0
+        for case, state, moves in denial_states():
+            minimum = min(m.sword_risk.opponent_sword_reply_effective_max for m in moves)
+            drains = [m for m in moves if m.total.effective(GemType.DRAIN) > 0
+                      and m.sword_risk.opponent_sword_reply_effective_max == minimum]
+            if not drains:
+                continue
+            danger = threatened(state, hp=1000, mana=170, attack=state.player.max_hp)
+            plain = plan_g4(danger, moves, reasoning=True, clock=lambda: 0, boss_turn_rules=True,
+                boss_tier='BEFORE_ANCIENT_ISLAND')
+            self.assertNotEqual('CARD_DENIAL', plain.step)  # no measured Drain amount: UNKNOWN, no credit
+            plan = plan_g4(danger, moves, reasoning=True, clock=lambda: 0, boss_turn_rules=True,
+                boss_tier='BEFORE_ANCIENT_ISLAND', drain_per_cell=(1, 45))
+            self.assertEqual('CARD_DENIAL', plan.step)
+            self.assertGreater(plan.selected.total.effective(GemType.DRAIN), 0)
+            seen += 1
+        if seen == 0:
+            self.skipTest('no native case has a minimum-reply Drain move')
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -93,7 +93,7 @@ def _future(move, budget):
 
 def plan_g4(state, moves, *, reasoning=False, budget_ms=150, clock=time.perf_counter_ns,
             passive_active=True, evolution_pending=False, evolution_mana_cost=None, evolved=False,
-            measured=None, boss_turn_rules=False, boss_tier=None):
+            measured=None, boss_turn_rules=False, boss_tier=None, drain_per_cell=None):
     """Always return an existing legal swap when one exists, even if risky.
 
     `boss_turn_rules` (U5, default off) adds the next-boss-turn card threat: a
@@ -165,6 +165,16 @@ def plan_g4(state, moves, *, reasoning=False, budget_ms=150, clock=time.perf_cou
             dict(hp=hp, shield=getattr(own, 'shield', None)), tier=boss_tier)
         # S02: a possible lethal boss card asks for protection unless we kill first.
         pressure = pressure or card['lethal'] == 'LETHAL_POSSIBLE'
+    denials = {}
+    if card is not None and card['lethal'] == 'LETHAL_POSSIBLE' and drain_per_cell is not None:
+        from .reasoning_effects import drain_card_denial
+        boss_view = dict(mana=getattr(boss, 'mana', None), max_mana=getattr(boss, 'max_mana', None),
+            rage=getattr(boss, 'power', None), attack=getattr(boss, 'attack', None), shield=getattr(boss, 'shield', None))
+        for m in moves:
+            units = m.total.effective(GemType.DRAIN)
+            if units > 0:
+                denials[m.move] = drain_card_denial(boss_view, dict(hp=hp, shield=getattr(own, 'shield', None)),
+                    units, tier=boss_tier, hits_boss_first=m.sword_effective > 0, per_unit=drain_per_cell)['denial']
     mana = getattr(own, 'mana', None)
     cost_known = type(evolution_mana_cost) is int and evolution_mana_cost > 0
     balance_known = type(mana) is int and mana >= 0
@@ -237,7 +247,12 @@ def plan_g4(state, moves, *, reasoning=False, budget_ms=150, clock=time.perf_cou
     else:
         selected = min(pool, key=fallback_rank); step = 'BEST_AVAILABLE'
     future = {}; work = _Budget(budget_ms, clock); exhausted = False
-    if reasoning and not evolution_pending and not killers:
+    deny = tuple(m for m in pool if denials.get(m.move) in ('CERTAIN', 'PARTIAL'))
+    if deny and not killers and not evolution_pending:
+        # U5 section 4.3: a Drain that can pull the boss below the card cost blocks a possible lethal card.
+        selected = min(deny, key=lambda m: (denials[m.move] != 'CERTAIN', protection_rank(m)))
+        step = 'CARD_DENIAL'
+    elif reasoning and not evolution_pending and not killers:
         # Refills can still create threats even when this known board has no
         # Sword reply. This is a ranking preference, never a safety certificate.
         healed_trigger = tuple(m for m in activated if stats[m.move]['lifesteal_opportunity'])
@@ -299,6 +314,7 @@ def plan_g4(state, moves, *, reasoning=False, budget_ms=150, clock=time.perf_cou
         **({'early_protection_allowed': False} if reasoning and evolved else {}),
         boss_skill_threat=boss_threat, selected_protection_proxy=protection(selected),
         **({'boss_card_threat': card} if card is not None else {}),
+        **({'card_denial_candidates': sum(v in ('CERTAIN', 'PARTIAL') for v in denials.values())} if denials else {}),
         protection_amounts_and_drain_target='UNKNOWN_NOT_SURVIVAL_OR_CAST_PREVENTION',
         low_boss_hp_bonus='DECLARED_OPPORTUNITY_NOT_A_DAMAGE_FORMULA' if boss_hp is not None and boss_hp < 1 else 'UNKNOWN_OR_NOT_ACTIVE',
         boss_reply_sword_max=selected.sword_risk.opponent_sword_reply_effective_max,

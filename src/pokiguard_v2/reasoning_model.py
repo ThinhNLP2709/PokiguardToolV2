@@ -80,3 +80,14 @@ def load_pinned_pack(*, style, game_build_sha256=None, directory=RESOURCE):
     if not in_scope(pack, style=style, game_build_sha256=game_build_sha256):
         return dict(pack=None, pack_sha256=None, reason='MODEL_PACK_OUT_OF_SCOPE')
     return dict(pack=pack, pack_sha256=hashlib.sha256(canonical(pack)).hexdigest(), reason='MODEL_PACK_PINNED')
+
+
+_CACHE = {}
+
+
+def pinned_value(name, *, style):
+    """One payload entry of the pack pinned for this process and style, or None (read once)."""
+    if style not in _CACHE:
+        _CACHE[style] = load_pinned_pack(style=style)
+    pack = _CACHE[style]['pack']
+    return None if pack is None else (pack.get('payload') or {}).get(name)
