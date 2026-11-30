@@ -22,6 +22,9 @@ def keygen(private_path):
     private_path = Path(private_path).resolve()
     if private_path.is_relative_to(ROOT):
         raise ValueError('keep the private key outside the repository')
+    if private_path.exists():
+        raise ValueError('a key already exists at this path; never overwrite the owner key')
+    private_path.parent.mkdir(parents=True, exist_ok=True)
     key = Ed25519PrivateKey.generate()
     private_path.write_bytes(key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8,
         serialization.NoEncryption()))
