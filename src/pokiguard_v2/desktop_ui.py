@@ -180,6 +180,14 @@ AI_BUDGET_HELP = (
 )
 
 
+def _model_pack_line() -> str:
+    try:
+        from .reasoning_model import model_pack_status
+        return model_pack_status()
+    except Exception:
+        return 'Gói model: không đọc được; dùng trọng số cấu trúc hiện tại'
+
+
 def ai_status_text(status: AIStatus) -> str:
     if status.reason.startswith('UI_REASONING_'):
         reasons = {
@@ -188,6 +196,9 @@ def ai_status_text(status: AIStatus) -> str:
             'UI_REASONING_G4_STOPPED':'Suy luận G4 đã dừng',
             'UI_REASONING_G4_PER_PET_FALLBACK':'Lõi AI chung không dùng được; Suy luận G4 vẫn chạy chiến thuật riêng (đo sát thương, kill-trigger) thay vì Cơ bản',
             'UI_REASONING_GALAXY_PER_PET_FALLBACK':'Lõi AI chung không dùng được; Suy luận Galaxy vẫn chạy chiến thuật riêng từng pet thay vì Cơ bản',
+            'UI_REASONING_SELF_TIMING_MEASURING':'Trận đầu đánh Cơ bản để tự đo thời gian; đủ mẫu thì các trận sau dùng Suy luận',
+            'UI_REASONING_SELF_TIMING_TOO_FEW_SAMPLES':'Chưa đủ nước đo thời gian sạch; run này dùng Cơ bản',
+            'UI_REASONING_SELF_TIMING_SENT_SWAP_UNTIMED':'Có nước đi thiếu số đo thời gian; run này dùng Cơ bản',
             'UI_REASONING_WORKER_OR_SELECTION_FAULT':'Lõi AI chung gặp lỗi; các trận sau dùng Cơ bản (Galaxy/G4 dùng chiến thuật riêng)',
             'UI_REASONING_GALAXY_PETS_READY':'Suy luận Galaxy: nhận G1/G2/G3 theo thẻ, dùng chiến thuật riêng',
             'UI_REASONING_GALAXY_G2_READY':'Suy luận Galaxy: G2 cân nhắc khiên và bảo vệ; G1/G3 đủ là ra skill',
@@ -219,7 +230,8 @@ def ai_status_text(status: AIStatus) -> str:
             f"{reasons.get(status.reason, 'Suy luận chưa sẵn sàng; dùng Cơ bản')} ({status.reason})\n"
             f"Đã xử lý {status.observation} lượt; ghi {status.written}; bỏ {status.dropped}; "
             f"đợi ghi {status.queued}; lỗi {status.faults}.\n"
-            "Cơ bản luôn là phương án dự phòng khi còn hợp lệ.")
+            "Cơ bản luôn là phương án dự phòng khi còn hợp lệ.\n"
+            f"{_model_pack_line()}")
     states = {"OFF": "ĐÃ TẮT", "WAITING": "ĐANG CHỜ", "SHADOW": "ĐANG QUAN SÁT",
               "UNSUPPORTED": "CHƯA HỖ TRỢ", "DEGRADED": "CHẨN ĐOÁN SUY GIẢM",
               "STOPPED": "ĐÃ DỪNG"}

@@ -58,7 +58,7 @@ def verify_pack(pack_bytes, signature_hex, public_key_bytes):
 def in_scope(pack, *, style, game_build_sha256=None):
     scope = pack['manifest'].get('scope') or {}
     styles, builds = scope.get('styles'), scope.get('game_builds')
-    if styles is not None and style not in styles:
+    if styles is not None and style is not None and style not in styles:
         return False
     return builds is None or game_build_sha256 in builds
 
@@ -91,3 +91,14 @@ def pinned_value(name, *, style):
         _CACHE[style] = load_pinned_pack(style=style)
     pack = _CACHE[style]['pack']
     return None if pack is None else (pack.get('payload') or {}).get(name)
+
+
+def model_pack_status():
+    """Short Vietnamese line for the AI tab: which model pack this tool would pin (read-only)."""
+    result = load_pinned_pack(style=None)
+    if result['pack'] is not None:
+        manifest = result['pack']['manifest']
+        return f"Gói model: {manifest['pack_id']} {manifest['version']} (đã ký)"
+    if result['reason'] == 'MODEL_PACK_ABSENT_STRUCTURAL_WEIGHTS':
+        return 'Gói model: chưa có gói đã ký; dùng trọng số cấu trúc hiện tại'
+    return f"Gói model: không dùng được ({result['reason']}); dùng trọng số cấu trúc hiện tại"
