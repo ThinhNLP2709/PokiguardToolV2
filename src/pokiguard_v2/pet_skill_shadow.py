@@ -63,8 +63,13 @@ _MEGA_SEAL_FAMILIES = {
     "MEGA_TREX": PetSkillFamily.MEGA_TREX_CLICK_ONLY,
 }
 # B15 CardPhotonSync starts these card coroutines directly from the click.
+# B19 adds GALAXY_AQUAR (G5) and GALAXY_FROSTFOX (G17): automatic board-wide
+# casts without a target (user card text 01/12/2026; B19 CardPhotonSync keeps
+# the shared WsRunGalaxySkill coroutine). The first live cast must confirm it
+# through MATCH_SKILL_CAST.skillType.
 _GALAXY_CLICK_ONLY_TYPES = frozenset({
     "GALAXY_2", "GALAXY_RICKY", "GALAXY_CHESS_MASTER", "GALAXY_DRAGON_KNIGHT",
+    "GALAXY_AQUAR", "GALAXY_FROSTFOX",
 })
 # MEGA1 is a row-selection skill in B15.
 PET_SKILL_ELEMENT_TYPES = frozenset({

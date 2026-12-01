@@ -200,7 +200,7 @@ def ai_status_text(status: AIStatus) -> str:
             'UI_REASONING_SELF_TIMING_TOO_FEW_SAMPLES':'Chưa đủ nước đo thời gian sạch; run này dùng Cơ bản',
             'UI_REASONING_SELF_TIMING_SENT_SWAP_UNTIMED':'Có nước đi thiếu số đo thời gian; run này dùng Cơ bản',
             'UI_REASONING_WORKER_OR_SELECTION_FAULT':'Lõi AI chung gặp lỗi; các trận sau dùng Cơ bản (Galaxy/G4 dùng chiến thuật riêng)',
-            'UI_REASONING_GALAXY_PETS_READY':'Suy luận Galaxy: nhận G1/G2/G3 theo thẻ, dùng chiến thuật riêng',
+            'UI_REASONING_GALAXY_PETS_READY':'Suy luận Galaxy: nhận G1/G2/G3/G5/G17 theo thẻ, dùng chiến thuật riêng',
             'UI_REASONING_GALAXY_G2_READY':'Suy luận Galaxy: G2 cân nhắc khiên và bảo vệ; G1/G3 đủ là ra skill',
             'UI_REASONING_GALAXY_WAITING_COMBAT':'Suy luận Galaxy: chờ vào trận và nhận thẻ hiện hành',
             'UI_REASONING_GALAXY_STOPPED':'Suy luận Galaxy đã dừng',

@@ -49,6 +49,21 @@ BASIC giữ nguyên và vẫn là mặc định. Đây là chỉ đạo sản ph
 - **Chưa chốt:** hoãn tiến hóa/giữ skill (D-U6), đọc bộ nhớ mới (D-U2), văn bản đồng ý gửi dữ
   liệu (D-U3), S02 dùng sát thương quan sát trong trận.
 
+### G5 Galaxy Aquar và G17 Galaxy Hollyfrost Fox — người dùng chốt 01/12/2026
+
+- **Tên gọi:** Galaxy Aquar = **G5** (thẻ `GALAXY_AQUAR`); Galaxy Hollyfrost Fox = **G17** (thẻ
+  `GALAXY_FROSTFOX`; bản cũ tối đa G16). Cùng nhóm thẻ bấm như G1/G2/G3.
+- **Thẻ (user cung cấp ảnh):** cả hai tốn 200 Mana + 150 Nộ, phá sạch mọi viên của hai loại trên bàn, mỗi viên
+  một đòn; không còn viên nào của hai loại thì chưa dùng được thẻ. G5: Mana + Hút, đòn mạnh hơn khi Mana càng
+  đầy (tối đa ×2), 3 ấn thì nổ 2% máu tối đa (boss tối đa 20 × công) và hồi 10% lượng đó, cứ 3 lượt có giáp
+  2 lượt. G17: Máu + Hút, hồi 8% máu tối đa sau đòn; 12 viên Máu ăn bằng nước kéo mọc 1 đuôi (tối đa 9,
+  +8% sát thương mỗi đuôi, từ 5 đuôi giảm 10% sát thương nhận); dùng thẻ khi đủ 9 đuôi thì đóng băng đối thủ
+  1 lượt rồi đuôi về 0.
+- **Cơ bản:** chỉ nhận thẻ và không bấm khi bàn không có viên mục tiêu.
+- **Suy luận:** dưới 5 viên mỗi loại mục tiêu là ít, ≤ 3 là siêu ít. Khi skill đã sẵn mà bàn ít viên, được giữ
+  skill (đi nước không phá viên mục tiêu, không ăn Kiếm, hoặc PASS) nhưng phải bảo đảm vẫn ra được skill ở các
+  nước sau; quá giới hạn chờ thì bắn.
+
 ### Rà soát Suy luận — người dùng chốt 29/11/2026
 
 - **D-U6 (giữ skill / hoãn tiến hóa): cho phép cả hai, chỉ trong Suy luận.** Giữ skill đã sẵn khi mô hình

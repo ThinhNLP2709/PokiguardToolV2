@@ -914,6 +914,10 @@ class BasicPolicyEngine:
         self._cycle_planner = (
             GalaxyCyclePlanner(measure_store=CastMeasure.shared_store() if shared else None)
             if galaxy_reasoning else None)
+        from .galaxy_burst import GalaxyBurstPlanner
+        self._burst_planner = (
+            GalaxyBurstPlanner(measure_store=CastMeasure.shared_store() if shared else None)
+            if galaxy_reasoning else None)
         from .galaxy_shadow_sword import G4_MEASURE_KEY
         self._g4_measure = (
             CastMeasure.shared(G4_MEASURE_KEY) if shared
@@ -2030,6 +2034,7 @@ class BasicPolicyEngine:
 
         if self._cycle_planner is not None and galaxy_style:
             self._cycle_planner.observe(state)
+            self._burst_planner.observe(state)
         if self.config.play_style is PlayStyle.GALAXY_SHADOW_SWORD:
             if not self.config.g4_profile:
                 return self._decision(state, PolicyAction.NONE, "CONFIG",
@@ -2182,9 +2187,13 @@ class BasicPolicyEngine:
             if not mega_style and fire_gem_type is not None
             else None
         )
+        from .galaxy_profiles import BURST_TARGETS
+        # G5/G17 cannot be used while the board has none of their two target gems.
+        burst_targets_present = galaxy_card not in BURST_TARGETS or any(
+            _known_gem_cell_count(state.board, gem) > 0 for gem in BURST_TARGETS[galaxy_card])
         galaxy_ready = bool(
             galaxy_card and not galaxy_skill_unavailable and ready
-            and capability.live_card_actionable is True
+            and capability.live_card_actionable is True and burst_targets_present
         )
         selected_fire_condition_ready = (
             (galaxy_ready if galaxy_style else
@@ -2308,16 +2317,17 @@ class BasicPolicyEngine:
         )
 
         if (self._glank_planner is not None
-                and galaxy_card in {"GALAXY_2", "GALAXY_RICKY", "GALAXY_DRAGON_KNIGHT"}
+                and galaxy_card in {"GALAXY_2", "GALAXY_RICKY", "GALAXY_DRAGON_KNIGHT", "GALAXY_AQUAR", "GALAXY_FROSTFOX"}
                 and not evolution_pending_before_skill):
-            alias = {"GALAXY_2": "G2", "GALAXY_RICKY": "G1", "GALAXY_DRAGON_KNIGHT": "G3"}[galaxy_card]
+            alias = {"GALAXY_2": "G2", "GALAXY_RICKY": "G1", "GALAXY_DRAGON_KNIGHT": "G3",
+                     "GALAXY_AQUAR": "G5", "GALAXY_FROSTFOX": "G17"}[galaxy_card]
             if galaxy_skill_unavailable:
                 return self._decision(
                     state, PolicyAction.NONE, f"GALAXY_{alias}_STATE_UNKNOWN",
                     f"Current {alias} costs, resources or CardUI actionability are UNKNOWN; no input",
                     failures, no_candidates, blocker=f"GALAXY_{alias}_SKILL_STATE_UNKNOWN")
             import json
-            evaluations = (no_candidates if alias != "G2" and galaxy_ready else evaluate_all_moves(state.board))
+            evaluations = (no_candidates if alias in ("G1", "G3") and galaxy_ready else evaluate_all_moves(state.board))
             if not evaluations and not galaxy_ready:
                 return self._decision(
                     state, PolicyAction.EXIT_MATCH, "NO_LEGAL_MOVE_BUG",
@@ -2332,7 +2342,8 @@ class BasicPolicyEngine:
                         if skill_rush_match_context is not None
                         and skill_rush_match_context.session_key == state.battle.session_key else None))
             else:
-                plan = self._cycle_planner.decide(
+                planner = self._burst_planner if alias in ("G5", "G17") else self._cycle_planner
+                plan = planner.decide(
                     state, evaluations, capability=capability, history=skill_rush_match_context,
                     can_cast=galaxy_ready, required_mana=required_mana, required_rage=required_rage,
                     missing_mana=missing_mana, missing_rage=missing_rage,

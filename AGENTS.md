@@ -112,7 +112,10 @@ Never hard-code ASLR-dependent absolute runtime addresses.
 
 ## Verification
 
-- Offline gate: `python scripts/ci_offline.py` (690 tests on 29/11/2026, about 110 s).
+- Offline gate: `python scripts/ci_offline.py` (807 tests on 01/12/2026, about 150 s).
+  If the checkout has a local `compatibility/` folder (made by a source-mode B19 migration),
+  the checkpoint tests fail with `CHECKPOINT_BUILD_SCOPE_UNKNOWN`; run the gate with
+  `POKIGUARD_V2_DATA_ROOT` pointing to an empty folder under `temp/reasoning/`.
   It loads only the modules listed in `scripts/ci_offline.py` (52 of 241). About 23 reasoning
   modules outside it fail on historical source pins, old fixture configs or local logs/artifacts
   that predate 23/11/2026; they are not gate regressions. Put new regression tests in a gated
