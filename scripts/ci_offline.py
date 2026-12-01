@@ -5,7 +5,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / 'src')]
 MODULES = (
-    'test_tool_updater', 'test_compatibility_migration', 'test_il2cpp_external',
+    'test_tool_updater', 'test_compatibility_migration', 'test_compatibility_semantic', 'test_il2cpp_external',
     'test_native_card_ui', 'test_game_location', 'test_desktop_runtime', 'test_farm_checkpoint',
     'test_app_paths', 'test_windows_packaging', 'test_pinned_board_input', 'test_basic_policy',
     'test_reasoning_drain_resources', 'test_reasoning_post_action_resources',

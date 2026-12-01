@@ -21,7 +21,7 @@ if ($LASTEXITCODE -ne 0 -or $architecture.Trim() -ne '64') {
 if ($LASTEXITCODE -ne 0) {
     throw 'PyInstaller is not installed in the selected Python runtime.'
 }
-& $python -c "import capstone, pefile; from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey"
+& $python -c "import capstone, pefile, UnityPy, lz4.block; from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey"
 if ($LASTEXITCODE -ne 0) {
     throw 'Migration dependencies are missing. Run: python -m pip install -r requirements-migration.txt'
 }

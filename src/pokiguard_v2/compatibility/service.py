@@ -92,7 +92,8 @@ def migrate(location: str | Path, *, root: Path | None = None,
                 check_cancel(cancel)
                 progress("Đang so layout, enum, ABI, native bridge và mã xác định tọa độ...")
                 try:
-                    candidate = audit_candidate(directory, executable, identity, contract)
+                    candidate = audit_candidate(directory, executable, identity, contract,
+                                                workspace=job, cancel=cancel, progress=progress)
                 except CompatibilityError:
                     check_cancel(cancel)
                     progress("Đang tổng hợp báo cáo các bước kiểm tra bị chặn...")
@@ -104,6 +105,9 @@ def migrate(location: str | Path, *, root: Path | None = None,
                     raise
                 require(install_identity(executable) == identity, "INSTALL_CHANGED_DURING_MIGRATION")
             require(candidate.identity == identity, "CANDIDATE_STALE")
+            atomic_json(job / 'static_proof.json', {'schema': candidate.schema_version,
+                'proof': candidate.to_dict().get('proof'), 'profile_id': candidate.profile_id,
+                'game_inputs': 0})
             atomic_json(pending, {"profile_id": candidate.profile_id, "profile": candidate.to_dict(),
                                   "status": "pending"})
             check_cancel(cancel)

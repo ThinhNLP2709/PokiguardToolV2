@@ -27,13 +27,26 @@ Chỉ nhận profile **đổi địa chỉ** trong contract B17 đã chứng min
 
 - Đúng hash/kích thước launcher, GameAssembly, UnityPlayer, metadata, app.info;
   metadata111, PE x64. UnityPlayer phải giữ nguyên.
-- Các file serialized `.assets`, `levelN`, globalgamemanagers, boot.config và
-  StreamingAssets/catalog phải giữ nguyên. Không suy "UI không đổi" từ số version.
+- UI được so theo đồ thị typed: hierarchy, component/script owner, callback,
+  geometry, dữ liệu và quan hệ tham chiếu. Chỉ Transform/RectTransform position
+  có sai số tuyệt đối tối đa `1e-4`; scale/rotation/anchor/callback phải khớp.
+  Asset ID và offset đóng gói được chuẩn hóa bằng nội dung thực, không bỏ qua
+  dữ liệu. `.resS`/`.resource` cũng thuộc danh tính install khi kích hoạt/attach.
+  Schema reachable không đọc được thì từ chối. Không suy UI từ số version.
+- Catalog Addressables v3 giữ đúng aliases/provider/dependency/loại resource.
+  Bundle layout đổi phải qua proof baseline: metadata và nội dung khác giữ exact,
+  chỉ translation typed được áp dụng tolerance. Hiện có baseline36 bundle layout.
+  Bundle opaque đổi, format/nguồn CDN mới hoặc baseline thiếu thì từ chối.
+- `boot.config` chỉ bỏ build GUID; Addressables settings chỉ bỏ settings hash.
+  Shader chỉ bỏ debug qua `D3DStripShader(STRIP_DEBUG_INFO)` của Windows System32;
+  mã shader và phần wrapper vẫn được so. Các thay đổi cấu hình khác bị chặn.
 - 39 TypeInfo match exact tên/signature; 55 kiểu tiêu thụ giữ nguyên field,
   kiểu, offset, static ownership và constants; enum/closed-container ABI giữ nguyên.
 - 69 routine native, gồm các routine HUD/tâm ô, giữ nguyên fingerprint ngữ nghĩa
-  bảo thủ. Các call có symbol giữ exact identity; helper chưa định danh dùng
-  bytes chính xác, nên có thể từ chối cả một thay đổi vô hại.
+  bảo thủ. Call có symbol giữ exact identity; helper chưa định danh được decode
+  trong prefix48 byte theo biên instruction, giữ branch, literal và quan hệ alias
+  của cache. Switch được kiểm cả remap/table target. Không phải chứng minh toàn
+  bộ native implementation bắc cầu qua mọi hàm được gọi.
 - Component icall cache được decode load/store từ wrapper; unmarshal phải có
   unique signature; getter phải vẫn chứng minh static_fields+0x98.
 - Probe tiến trình thật chỉ với QUERY_INFORMATION|VM_READ: executable section
@@ -72,6 +85,8 @@ Bản đóng gói dùng `%LOCALAPPDATA%\PokiguardToolV2\compatibility\`:
 
 - `tools/`: archive và tool/runtime portable đã khóa checksum.
 - `jobs/<job-id>/`: danh tính input, dump mới, log, probe và kết quả.
+- `jobs/<job-id>/static_proof.json`: proof UI/native version2, ràng buộc đúng
+  install và SHA baseline đi kèm app; scene CDN chỉ được tải về vùng dữ liệu tool.
 - `candidates/<assembly-sha256>.json`: đã audit tĩnh, chưa cấp quyền attach thường.
 - `profiles/<assembly-sha256>.json`: chỉ được ghi atomically sau probe PASS.
 
@@ -83,6 +98,11 @@ thái `verified_pending_activation` ngay trước điểm đó. Profile verified
 authority về trạng thái activation.
 
 Không xóa preferences hoặc log lịch sử. Không tự Start/Resume sau apply.
+
+Profile schema1 vẫn đòi hash UI exact. Schema2 dành riêng proof mới; contract
+đổi sẽ làm cache/profile cũ mất hiệu lực, yêu cầu audit/probe lại. Proof được
+compile từ B17 đã review, không được tự ghi đè bằng dữ liệu candidate. Xem
+[bằng chứng B17→B19 và giới hạn](migration_semantic_validation_20261201.md).
 Đọc đúng board hay kiểm Start không thay thế live acceptance move/ACK/result.
 Migration không cấp chứng nhận reasoning/timing: các gate hash/source cũ vẫn
 giữ nguyên và cần qualification mới khi build hoặc source scope thay đổi.

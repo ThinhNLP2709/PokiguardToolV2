@@ -3,7 +3,7 @@
 
 from pathlib import Path
 import os
-from PyInstaller.utils.hooks import collect_dynamic_libs
+from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs
 
 
 ROOT = Path(SPECPATH).resolve().parent
@@ -36,8 +36,9 @@ datas.extend((str(identity/name),'pokiguard_v2/resources')
 a = Analysis(
     [str(SRC / "pokiguard_v2" / "windows_entry.py")],
     pathex=[str(ROOT), str(SRC)],
-    binaries=collect_dynamic_libs("capstone"),
-    datas=datas,
+    binaries=collect_dynamic_libs("capstone") + collect_dynamic_libs("UnityPy"),
+    datas=datas + collect_data_files("UnityPy") + [
+        (str(SRC / 'pokiguard_v2/resources/compatibility_ui_b17.json.gz'), 'pokiguard_v2/resources')],
     hiddenimports=[
         "pokiguard_v2.updater.protocol",
         "pokiguard_v2.updater.service",

@@ -2518,3 +2518,12 @@ with Galaxy Shadow Sword14 and the operator's account/pet confirmation.
 Record this observed session identity without installing a new active-card
 classifier, guessing a new offset or invoking any game method. Damage and
 buff attribution remain unknown. [Native record](phase5/G4_BASIC_NATIVE_20261122.md).
+
+2026-12-01, migration branch: relocation-aware native proof reproduces the69
+reviewed B17 routine contracts on B19. Named routines use reachable instruction
+graphs; unnamed helpers retain the previous48-byte prefix scope at instruction
+boundaries, preserving constants, named references, writable-slot aliasing and
+bounded switch tables. This does not certify all transitive callees. TypeInfo
+bindings/cache/unmarshal remain export-derived, per attachment. No absolute
+ASLR-dependent addresses are installed. Evidence and limits:
+[B17→B19 self migration](migration_semantic_validation_20261201.md).

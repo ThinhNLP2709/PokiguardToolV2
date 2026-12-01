@@ -1516,3 +1516,12 @@ reply filtering remains in both phases. Missing cost/balance remains unknown;
 observed Mana gem units do not certify actual Mana gain or readiness.
 No new memory field, address or solver-core change was introduced.
 [Route-goal scope and offline checks](phase5/G4_ROUTE_GOALS_20261123.md).
+
+2026-12-01, migration branch: the automatic B17→B19 static audit compares the
+typed UI graph (63,840 reachable objects), preserving hierarchy, component
+owners, callbacks, transform geometry and reference aliasing. Translation-only
+round-off is bounded to1e-4; scale/rotation/anchors stay exact. Remote Match and
+MatchPVP keep exact metadata/non-transform bytes and pass the same translation
+check. Solver, calibration and input pacing are unchanged; this proof does not
+grant move/ACK, result or reasoning acceptance. See
+[semantic validation and evidence](migration_semantic_validation_20261201.md).
