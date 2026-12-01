@@ -53,7 +53,8 @@ def dumper_types(directory):
         try:fields=parse_fields(content)
         except ValueError as exc:fields=None;fields_error=str(exc)
         result[key]=dict(image=image,name=full,index=index,kind=kind,fields=fields,
-            fields_error=fields_error,text=content,namespace=namespace)
+            fields_error=fields_error,text=content,namespace=namespace,
+            declaration=re.sub(r'\s*//\s*TypeDefIndex:.*','',declaration[0]).strip())
     return result
 
 

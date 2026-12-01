@@ -2159,13 +2159,14 @@ class DesktopApplication:
                 message = {
                     "UNITY_ABI_CHANGED": "Unity đã thay đổi; cần bản cập nhật tool được kiểm tra thủ công.",
                     "MANAGED_CONTRACT_CHANGED": "Cấu trúc dữ liệu game đã thay đổi; cần bản cập nhật tool mới.",
-                    "NATIVE_CONTRACT_CHANGED": "Mã game hoặc tọa độ đã thay đổi; cần kiểm tra thủ công.",
-                    "UI_ASSETS_CHANGED": "Dữ liệu giao diện/scene đã đổi; cần bản cập nhật tool mới.",
+                    "NATIVE_CONTRACT_CHANGED": "Chưa chứng minh được mã native/tọa độ tương đương; cần kiểm tra thủ công.",
+                    "UI_ASSETS_CHANGED": "File giao diện/scene đổi hash; chưa chứng minh UI giữ nguyên. Cần kiểm tra thủ công.",
                     "MIGRATION_CANCELLED": "Đã hủy cập nhật tương thích.",
                 }.get(reason, f"Cập nhật tương thích chưa thành công — {value}")
                 self._set_compatibility_feedback(message)
                 self.event_log.write("compatibility_migration_failed",
                     reason=getattr(value, "reason", type(value).__name__), error=str(value),
+                    job=str(value.job) if getattr(value, "job", None) else None,
                     operatorMessage="Chưa kích hoạt profile mới. Xem chi tiết lỗi trong nhật ký.")
         if getattr(self, "_migration_close_requested", False) and not self._migration_running:
             self._begin_shutdown("MIGRATION_CANCELLED_FOR_CLOSE")

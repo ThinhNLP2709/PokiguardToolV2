@@ -21,7 +21,7 @@ def main(argv=None) -> int:
         return 0 if result.status in ("builtin", "verified") else 3
     except Exception as exc:
         print(json.dumps({"status": "failed", "reason": getattr(exc, "reason", type(exc).__name__),
-                          "error": str(exc)}, ensure_ascii=False))
+                          "error": str(exc), "job": str(exc.job) if getattr(exc, "job", None) else None}, ensure_ascii=False))
         return 2
 
 

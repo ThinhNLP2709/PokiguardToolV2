@@ -30,6 +30,7 @@ def migrate(location: str | Path, *, root: Path | None = None,
     from .audit import audit_candidate
     from .probe import live_probe
     from .toolchain import dump
+    from .diagnostics import changed_ui_files, diagnose_candidate
 
     selection = resolve_game_executable(location)
     executable = selection.executable
@@ -53,13 +54,16 @@ def migrate(location: str | Path, *, root: Path | None = None,
                 require(identity == contract["identity"], "BUILTIN_INSTALL_CHANGED",
                         "Một phần game đã đổi; cần kiểm tra thủ công trước khi dùng profile có sẵn.")
                 return MigrationResult("builtin", "Bản game này đã được tool hỗ trợ sẵn. Không cần migration.")
-            require(identity["metadata_version"] == contract["identity"]["metadata_version"], "METADATA_ABI_CHANGED")
-            require(identity["files"]["unity"] == contract["identity"]["files"]["unity"], "UNITY_ABI_CHANGED")
-            require(identity["ui_assets"] == contract["identity"]["ui_assets"], "UI_ASSETS_CHANGED",
-                    "Dữ liệu giao diện/scene đã đổi; cần bản cập nhật tool được kiểm tra thủ công.")
             job = root / "jobs" / (time.strftime("%Y%m%d_%H%M%S_") + uuid.uuid4().hex[:12])
             job.mkdir(parents=True, exist_ok=False)
             atomic_json(job / "identity.json", identity)
+            changed = changed_ui_files(identity, contract)
+            atomic_json(job / "preflight.json", {"changed_ui_files": changed,
+                "comparison": "exact_file_hashes", "ui_semantics": "UNKNOWN" if changed else "baseline"})
+            require(identity["metadata_version"] == contract["identity"]["metadata_version"], "METADATA_ABI_CHANGED")
+            require(identity["files"]["unity"] == contract["identity"]["files"]["unity"], "UNITY_ABI_CHANGED")
+            if changed:
+                progress("File giao diện/scene đổi hash; đang kiểm tra và ghi nguyên nhân, chưa cấp tương thích...")
             pending = root / "candidates" / f"{build}.json"
             candidate = None
             if reverse is None and (root / "profiles" / f"{build}.json").is_file():
@@ -87,8 +91,23 @@ def migrate(location: str | Path, *, root: Path | None = None,
                 directory = reverse.resolve() if reverse is not None else dump(executable, job, root, cancel, progress)
                 check_cancel(cancel)
                 progress("Đang so layout, enum, ABI, native bridge và mã xác định tọa độ...")
-                candidate = audit_candidate(directory, executable, identity, contract)
+                try:
+                    candidate = audit_candidate(directory, executable, identity, contract,
+                                                workspace=job, cancel=cancel, progress=progress)
+                except CompatibilityError:
+                    check_cancel(cancel)
+                    progress("Đang tổng hợp báo cáo các bước kiểm tra bị chặn...")
+                    try:
+                        diagnostics = diagnose_candidate(directory, executable, identity, contract)
+                    except Exception as diagnostic_error:
+                        diagnostics = {"activation_allowed": False, "error": str(diagnostic_error)}
+                    atomic_json(job / "diagnostics.json", diagnostics)
+                    raise
                 require(install_identity(executable) == identity, "INSTALL_CHANGED_DURING_MIGRATION")
+            require(candidate.identity == identity, "CANDIDATE_STALE")
+            atomic_json(job / 'static_proof.json', {'schema': candidate.schema_version,
+                'proof': candidate.to_dict().get('proof'), 'profile_id': candidate.profile_id,
+                'game_inputs': 0})
             atomic_json(pending, {"profile_id": candidate.profile_id, "profile": candidate.to_dict(),
                                   "status": "pending"})
             check_cancel(cancel)
@@ -114,6 +133,7 @@ def migrate(location: str | Path, *, root: Path | None = None,
         except Exception as exc:
             reason = getattr(exc, "reason", type(exc).__name__)
             if job is not None:
+                exc.job = job
                 try:
                     atomic_json(job / "result.json", {"status": "pending" if reason == "SCENE_NOT_READY" else "failed",
                                                        "reason": reason, "error": str(exc)})

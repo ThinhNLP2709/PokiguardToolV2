@@ -2,8 +2,10 @@
 
 01/12/2026: builtin source đã migration thủ công sang **B19** trên `main`.
 Contract hiện tại là `compatibility_b19.json`, binding key theo RVA B19; B17
-contract giữ làm evidence lịch sử. Không nhập nhánh sửa probe/chẩn đoán
-`codex/migration-validation-fixes`. [Report B19](petpuzzle_b19_compatibility_report.md).
+contract giữ làm evidence lịch sử. Ngày02/12 đã tích hợp sửa probe/chẩn đoán
+và kiểm tra UI/native từ `codex/migration-validation-fixes`, với semantic proof
+compile lại từ B19 đã review. [Report B19](petpuzzle_b19_compatibility_report.md).
+[Kiểm chứng tích hợp main](migration_main_integration_20261202.md).
 
 Triển khai trên nhánh `codex/self-service-compatibility`, tách từ checkpoint
 `7abb167c0a97f1787d99cb2d415b6df71feea09d`. Nhánh gốc
@@ -32,13 +34,26 @@ Chỉ nhận profile **đổi địa chỉ** trong contract hiện tại đã ch
 
 - Đúng hash/kích thước launcher, GameAssembly, UnityPlayer, metadata, app.info;
   metadata111, PE x64. UnityPlayer phải giữ nguyên.
-- Các file serialized `.assets`, `levelN`, globalgamemanagers, boot.config và
-  StreamingAssets/catalog phải giữ nguyên. Không suy "UI không đổi" từ số version.
+- UI được so theo đồ thị typed: hierarchy, component/script owner, callback,
+  geometry, dữ liệu và quan hệ tham chiếu. Chỉ Transform/RectTransform position
+  có sai số tuyệt đối tối đa `1e-4`; scale/rotation/anchor/callback phải khớp.
+  Asset ID và offset đóng gói được chuẩn hóa bằng nội dung thực, không bỏ qua
+  dữ liệu. `.resS`/`.resource` cũng thuộc danh tính install khi kích hoạt/attach.
+  Schema reachable không đọc được thì từ chối. Không suy UI từ số version.
+- Catalog Addressables v3 giữ đúng aliases/provider/dependency/loại resource.
+  Bundle layout đổi phải qua proof baseline: metadata và nội dung khác giữ exact,
+  chỉ translation typed được áp dụng tolerance. Hiện có baseline36 bundle layout.
+  Bundle opaque đổi, format/nguồn CDN mới hoặc baseline thiếu thì từ chối.
+- `boot.config` chỉ bỏ build GUID; Addressables settings chỉ bỏ settings hash.
+  Shader chỉ bỏ debug qua `D3DStripShader(STRIP_DEBUG_INFO)` của Windows System32;
+  mã shader và phần wrapper vẫn được so. Các thay đổi cấu hình khác bị chặn.
 - 39 TypeInfo match exact tên/signature; 55 kiểu tiêu thụ giữ nguyên field,
   kiểu, offset, static ownership và constants; enum/closed-container ABI giữ nguyên.
 - 69 routine native, gồm các routine HUD/tâm ô, giữ nguyên fingerprint ngữ nghĩa
-  bảo thủ. Các call có symbol giữ exact identity; helper chưa định danh dùng
-  bytes chính xác, nên có thể từ chối cả một thay đổi vô hại.
+  bảo thủ. Call có symbol giữ exact identity; helper chưa định danh được decode
+  trong prefix48 byte theo biên instruction, giữ branch, literal và quan hệ alias
+  của cache. Switch được kiểm cả remap/table target. Không phải chứng minh toàn
+  bộ native implementation bắc cầu qua mọi hàm được gọi.
 - Component icall cache được decode load/store từ wrapper; unmarshal phải có
   unique signature; getter phải vẫn chứng minh static_fields+0x98.
 - Probe tiến trình thật chỉ với QUERY_INFORMATION|VM_READ: executable section
@@ -55,7 +70,7 @@ Profile bất biến gắn với từng `Win32RemoteMemory`/attachment. Resolver
 RVA của builtin hiện tại như khóa binding và đọc RVA của profile tương ứng. Native reader dùng
 cùng object profile. Không monkeypatch globals hoặc sửa code/EXE khi migration.
 
-Không có external profile thì B17 đi đúng đường built-in cũ. Solver, scoring,
+Không có external profile thì B19 đi đúng đường built-in hiện tại. Solver, scoring,
 policy, drain-resource logic, input backend, pacing, jitter và calibration không
 đổi bởi migration. Fixture `tests/fixtures/compatibility/b17_gameplay_manifest.json`
 giữ nguyên dấu vết240 module của checkpoint trước tính năng. Khi ghép các nâng
@@ -77,6 +92,8 @@ Bản đóng gói dùng `%LOCALAPPDATA%\PokiguardToolV2\compatibility\`:
 
 - `tools/`: archive và tool/runtime portable đã khóa checksum.
 - `jobs/<job-id>/`: danh tính input, dump mới, log, probe và kết quả.
+- `jobs/<job-id>/static_proof.json`: proof UI/native version2, ràng buộc đúng
+  install và SHA baseline đi kèm app; scene CDN chỉ được tải về vùng dữ liệu tool.
 - `candidates/<assembly-sha256>.json`: đã audit tĩnh, chưa cấp quyền attach thường.
 - `profiles/<assembly-sha256>.json`: chỉ được ghi atomically sau probe PASS.
 
@@ -88,6 +105,11 @@ thái `verified_pending_activation` ngay trước điểm đó. Profile verified
 authority về trạng thái activation.
 
 Không xóa preferences hoặc log lịch sử. Không tự Start/Resume sau apply.
+
+Profile schema1 vẫn đòi hash UI exact. Schema2 dành riêng proof mới; contract
+đổi sẽ làm cache/profile cũ mất hiệu lực, yêu cầu audit/probe lại. Proof được
+compile từ baseline đã review (B19 trên main), không được tự ghi đè bằng dữ liệu candidate. Xem
+[bằng chứng B17→B19 và giới hạn](migration_semantic_validation_20261201.md).
 Đọc đúng board hay kiểm Start không thay thế live acceptance move/ACK/result.
 Migration không cấp chứng nhận reasoning/timing: các gate hash/source cũ vẫn
 giữ nguyên và cần qualification mới khi build hoặc source scope thay đổi.
@@ -121,6 +143,30 @@ và xuất catalog từ các profile đã verified. Lỗi mạng/chữ ký/catal
 chuyển sang audit cục bộ; không chấp nhận profile unsigned.
 
 ## Kiểm tra đã thực hiện
+
+### Sửa probe và báo cáo từ chối — 01/12/2026
+
+Đã sửa lỗi unpack kết quả `read_chinh_phuc_room`: API trả `(snapshot, candidates)`,
+không phải snapshot đơn lẻ. Probe chỉ yêu cầu ManagerRoom/WsRoomService đã
+initialize ở phòng boss. Board/Active/ManagerMatch có thể chưa initialize trước
+trận đầu; chỉ chấp nhận trạng thái này khi slot vẫn chứa đúng token TypeInfo
+encoded (hoặc zero ban đầu) của file GameAssembly hiện tại. Pointer hỏng, token
+khác file hoặc class sai tên/namespace vẫn bị từ chối. Không gọi game để ép initialize.
+
+File UI đổi hash không còn khiến luồng thoát trước khi tạo job. Tool vẫn chặn
+activation, nhưng chạy reverse/audit để lưu `preflight.json`, `diagnostics.json`
+và `result.json`. Báo cáo tách raw hash khác với kết luận UI thực sự đổi; tương
+tự, native fingerprint khác chưa chứng minh code khác ngữ nghĩa. Các kiểm tra
+managed, enum, closed ABI, TypeInfo và toàn bộ fingerprint được ghi độc lập.
+CLI trả đường dẫn job; GUI ghi đường dẫn vào event `compatibility_migration_failed`.
+Lần đầu nhánh chẩn đoán này cũng có thể tải toolchain, dù cuối cùng bị từ chối.
+
+Đây là ghi nhận của checkpoint sửa probe ban đầu, khi UI/native còn UNKNOWN.
+Sau đó B17→B19 đã tự migrate thành công bằng proof typed UI/native, không thêm
+B19 vào allowlist của nhánh thử. Main giữ B19 builtin theo review thủ công và
+đã tích hợp proof mới cho các build tiếp theo; UNKNOWN vẫn chặn activation và
+qualification cũ không được chuyển. Xem [kết quả cuối](migration_semantic_validation_20261201.md)
+và [tích hợp main](migration_main_integration_20261202.md).
 
 - Reverse B17 từ game thật bằng chính toolchain tải mới: CLI thành công, tạo
   đủ dump.cs/script.json/il2cpp.h; audit lại contract đạt; `--prepare` giữ pending.

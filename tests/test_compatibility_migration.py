@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import copy
+from contextlib import nullcontext
 from dataclasses import replace
 import json
 from pathlib import Path
@@ -204,11 +205,38 @@ class TransactionTests(unittest.TestCase):
              self.assertRaisesRegex(p.CompatibilityError, 'PROFILE_CHECKSUM_MISMATCH'):
             p.active_profile(self.exe, root=self.root)
 
-    def test_serialized_ui_change_blocks_before_reverse(self):
+    def test_serialized_ui_change_keeps_report_and_never_activates(self):
         (self.exe.parent / (self.exe.stem + '_Data') / 'resources.assets').write_bytes(b'changed prefab rect')
-        with self.assertRaisesRegex(p.CompatibilityError, 'UI_ASSETS_CHANGED'):
-            self.run_job()
-        self.audit.assert_not_called()
+        self.audit.side_effect = p.CompatibilityError('UI_ASSETS_CHANGED')
+        probe = Mock()
+        with self.assertRaisesRegex(p.CompatibilityError, 'UI_ASSETS_CHANGED') as caught:
+            self.run_job(probe=probe)
+        job = caught.exception.job
+        self.assertEqual(['resources.assets'], p.load_json(job / 'preflight.json')['changed_ui_files'])
+        diagnostics = p.load_json(job / 'diagnostics.json')
+        self.assertFalse(diagnostics['activation_allowed'])
+        self.assertEqual('unknown', diagnostics['checks']['serialized_ui']['status'])
+        self.assertEqual('UI_ASSETS_CHANGED', p.load_json(job / 'result.json')['reason'])
+        self.assertFalse(self.active.exists())
+        probe.assert_not_called()
+
+    def test_static_failure_reporting_does_not_mask_original_error(self):
+        self.audit.side_effect = p.CompatibilityError('MANAGED_CONTRACT_CHANGED')
+        with patch('pokiguard_v2.compatibility.diagnostics.diagnose_candidate', side_effect=RuntimeError('report failed')):
+            with self.assertRaisesRegex(p.CompatibilityError, 'MANAGED_CONTRACT_CHANGED') as caught:
+                self.run_job()
+        self.assertEqual('report failed', p.load_json(caught.exception.job / 'diagnostics.json')['error'])
+        self.assertFalse(self.active.exists())
+
+    def test_auditor_cannot_return_a_profile_for_another_install(self):
+        stale = copy.deepcopy(self.identity)
+        stale['files']['metadata']['sha256'] = 'f' * 64
+        self.audit.return_value = baseline_profile(self.contract, stale)
+        probe = Mock()
+        with self.assertRaisesRegex(p.CompatibilityError, 'CANDIDATE_STALE'):
+            self.run_job(probe=probe)
+        probe.assert_not_called()
+        self.assertFalse(self.active.exists())
 
     def test_changed_metadata_cannot_reuse_a_verified_profile(self):
         self.run_job()
@@ -269,6 +297,140 @@ class TransactionTests(unittest.TestCase):
                 self.assertEqual('CHECKPOINT_BUILD_MISMATCH', resume_error(path, payload))
         with patch('pokiguard_v2.compatibility.checkpoint._scope', return_value=None):
             self.assertEqual('CHECKPOINT_BUILD_MISMATCH', resume_error(path, payload))
+
+
+class LiveProbeTests(unittest.TestCase):
+    def setUp(self):
+        self.contract = p.load_contract()
+        original = baseline_profile(self.contract)
+        self.profile = replace(original, bindings=tuple((a, b + 0x1000) for a, b in original.bindings))
+        self.memory = FakeMemory()
+        self.memory.runtime_profile = self.profile
+        fixture = external_fixture.Il2CppExternalResolverTests()
+        self.base = fixture.MODULE_BASE
+        self.resolver = fixture.make_resolver(self.memory)
+        self.target = SimpleNamespace(memory=self.memory, resolver=self.resolver,
+            game_assembly=SimpleNamespace(base=self.base), pid=1234, is_running=lambda: True)
+        self.active = next(r for r in self.contract['roots'] if r['name'] == 'Active_TypeInfo')
+        self.slot = self.base + self.profile.type_info_rva(self.active['rva'])
+        self.token = struct.pack('<Q', 0x200088FF)
+        self.memory.map(self.slot, self.token)
+        names = {'Board_TypeInfo', 'ManagerMatch_TypeInfo', 'ManagerRoom_TypeInfo', 'WsRoomService_TypeInfo'}
+        self.classes = {}
+        for index, row in enumerate(r for r in self.contract['roots'] if r['name'] in names):
+            klass = 0x20000000000 + index * 0x1000
+            text = row['name'].removesuffix('_TypeInfo').encode('ascii') + b'\0'
+            self.memory.map(klass, bytes(0x20))
+            self.memory.map(klass + 0x10, struct.pack('<QQ', klass + 0x100, klass + 0x200))
+            self.memory.map(klass + 0x100, text)
+            self.memory.map(klass + 0x200, b'\0')
+            self.memory.map(self.base + self.profile.type_info_rva(row['rva']), struct.pack('<Q', klass))
+            self.classes[row['name']] = klass
+        self.pe = Mock()
+        self.pe.get_data.return_value = self.token
+        patch('pefile.PE', return_value=self.pe).start()
+        self.addCleanup(patch.stopall)
+
+    def probe_roots(self):
+        from pokiguard_v2.compatibility.probe import probe_roots
+        return probe_roots(self.target, Path('candidate.exe'), self.profile)
+
+    def test_exact_encoded_combat_root_is_deferred_in_boss_room(self):
+        result = self.probe_roots()
+        self.assertEqual(['Active_TypeInfo'], result['uninitialized'])
+        self.assertEqual(4, len(result['initialized']))
+        self.pe.get_data.assert_called_once_with(self.profile.type_info_rva(self.active['rva']), 8)
+        self.pe.close.assert_called_once()
+
+    def test_unreadable_pointer_or_different_metadata_token_cannot_be_deferred(self):
+        for value in (0, 0x20008901, 0x70000000000):
+            self.memory.map(self.slot, struct.pack('<Q', value))
+            with self.subTest(value=value), self.assertRaisesRegex(p.CompatibilityError, 'ROOT_SLOT_INVALID'):
+                self.probe_roots()
+
+    def test_invalid_file_token_or_truncated_file_read_is_rejected(self):
+        for raw in (b'', b'\0' * 7, struct.pack('<Q', 0x12345), struct.pack('<Q', 0x600088FF)):
+            self.pe.get_data.return_value = raw
+            self.memory.map(self.slot, raw.ljust(8, b'\0'))
+            with self.subTest(raw=raw), self.assertRaisesRegex(p.CompatibilityError, 'ROOT_SLOT_INVALID'):
+                self.probe_roots()
+
+    def test_wrong_initialized_class_stays_rejected(self):
+        self.memory.map(self.classes['Board_TypeInfo'] + 0x100, b'Wrong\0')
+        with self.assertRaisesRegex(p.CompatibilityError, 'ROOT_CLASS_MISMATCH'):
+            self.probe_roots()
+
+    def test_room_root_is_required_even_if_combat_root_can_be_deferred(self):
+        row = next(r for r in self.contract['roots'] if r['name'] == 'ManagerRoom_TypeInfo')
+        self.memory.map(self.base + self.profile.type_info_rva(row['rva']), self.token)
+        with self.assertRaisesRegex(p.CompatibilityError, 'SCENE_NOT_READY'):
+            self.probe_roots()
+
+    def test_live_probe_unpacks_room_result_and_checks_geometry_twice(self):
+        from pokiguard_v2.compatibility.probe import live_probe
+        room = SimpleNamespace(clean=True, button_start=0x30000000000,
+                               button_interactable=True, button_groups_allow=True)
+        geometry = SimpleNamespace(active=True, viewport_rect=(.70, .83, .92, .91))
+        reader = Mock()
+        reader.read_button_geometry.return_value = geometry
+        with patch('tools.runtime_common.configure_game_location'), \
+             patch('tools.runtime_common.attach_target', return_value=nullcontext(self.target)), \
+             patch('pokiguard_v2.boss_lobby_runtime.read_chinh_phuc_room', return_value=(room, ())) as room_reader, \
+             patch('pokiguard_v2.native_card_ui.NativeCardUiReader', return_value=reader):
+            result = live_probe(Path('candidate.exe'), self.profile)
+        self.assertEqual('verified', result['status'])
+        self.assertEqual(0, result['game_inputs'])
+        self.assertEqual('not_granted', result['gameplay_qualification'])
+        self.assertEqual(['Active_TypeInfo'], result['uninitialized_roots'])
+        room_reader.assert_called_once_with(self.resolver)
+        self.assertEqual(2, reader.read_button_geometry.call_count)
+
+    def test_disabled_start_or_unstable_geometry_cannot_verify(self):
+        from pokiguard_v2.compatibility.probe import live_probe
+        for kind in ('disabled', 'unclean', 'unstable'):
+            room = SimpleNamespace(clean=kind != 'unclean', button_start=0x30000000000,
+                                   button_interactable=kind != 'disabled', button_groups_allow=True)
+            reader = Mock()
+            reader.read_button_geometry.side_effect = [
+                SimpleNamespace(active=True, viewport_rect=(.70, .83, .92, .91)),
+                SimpleNamespace(active=True, viewport_rect=(.70, .83, .94, .91))]
+            with self.subTest(kind=kind), patch('tools.runtime_common.configure_game_location'), \
+                 patch('tools.runtime_common.attach_target', return_value=nullcontext(self.target)), \
+                 patch('pokiguard_v2.boss_lobby_runtime.read_chinh_phuc_room', return_value=(room, ())), \
+                 patch('pokiguard_v2.native_card_ui.NativeCardUiReader', return_value=reader), \
+                 self.assertRaisesRegex(p.CompatibilityError,
+                    'START_GEOMETRY_UNSTABLE' if kind == 'unstable' else 'SCENE_NOT_READY'):
+                live_probe(Path('candidate.exe'), self.profile)
+
+
+class DiagnosticsTests(unittest.TestCase):
+    def test_independent_failures_are_reported_without_a_profile(self):
+        from pokiguard_v2.compatibility.diagnostics import diagnose_candidate
+        contract = p.load_contract()
+        identity = copy.deepcopy(contract['identity'])
+        asset = next(iter(identity['ui_assets']))
+        identity['ui_assets'][asset]['sha256'] = 'f' * 64
+        script = {'ScriptMetadata': [{'Name': r['name'], 'Address': r['rva'] + 0x1000,
+                                    'Signature': r['signature']} for r in contract['roots']]}
+        native = Mock()
+        methods = list(contract['native_methods'])
+        native.fingerprint.side_effect = lambda name: 'f' * 64 if name == methods[-1] else contract['native_methods'][name]
+        with patch('pokiguard_v2.compatibility.exports.dumper_types', return_value={}), \
+             patch('pokiguard_v2.compatibility.exports.dumper_script', return_value=script), \
+             patch('pokiguard_v2.compatibility.audit.type_contract', side_effect=p.CompatibilityError('MANAGED_TYPE_UNKNOWN')), \
+             patch('pokiguard_v2.compatibility.audit.header_layouts', return_value=contract['header']), \
+             patch('pokiguard_v2.compatibility.audit.NativeAudit', return_value=native):
+            report = diagnose_candidate(Path('exports'), Path('candidate.exe'), identity, contract)
+        self.assertFalse(report['activation_allowed'])
+        self.assertEqual(0, report['game_inputs'])
+        checks = report['checks']
+        self.assertEqual([asset], checks['serialized_ui']['changed_files'])
+        self.assertEqual('unknown', checks['managed_layouts_and_enums']['status'])
+        self.assertEqual('passed', checks['closed_abi']['status'])
+        self.assertEqual(39, len(checks['typeinfo_symbols']['details']['relocated']))
+        self.assertEqual([methods[-1]], checks['native_fingerprints']['mismatches'])
+        self.assertEqual(69, native.fingerprint.call_count)
+        native.close.assert_called_once()
 
 
 class ToolchainTests(unittest.TestCase):

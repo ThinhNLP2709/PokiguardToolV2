@@ -146,11 +146,17 @@ class NativeAudit:
         return loads[0][0], rva, signature
 
 
-def audit_candidate(directory: Path, executable: Path, identity: dict, contract: dict) -> RuntimeProfile:
+def audit_candidate(directory: Path, executable: Path, identity: dict, contract: dict, *,
+                    workspace=None, cancel=None, progress=lambda message: None) -> RuntimeProfile:
     require(identity["metadata_version"] == contract["identity"]["metadata_version"], "METADATA_ABI_CHANGED")
     require(identity["files"]["unity"] == contract["identity"]["files"]["unity"], "UNITY_ABI_CHANGED")
     require(identity["files"]["app_info"] == contract["identity"]["files"]["app_info"], "GAME_PRODUCT_CHANGED")
-    require(identity["ui_assets"] == contract["identity"]["ui_assets"], "UI_ASSETS_CHANGED")
+    semantic = None
+    if 'semantic' in contract:
+        from .semantic import load_semantics
+        semantic = load_semantics(contract)
+    require(semantic is not None or identity["ui_assets"] == contract["identity"]["ui_assets"], "UI_ASSETS_CHANGED",
+            "File giao diện/scene đổi hash. Chưa chứng minh được UI giữ nguyên; cần kiểm tra thủ công.")
     types, script = dumper_types(str(directory)), dumper_script(str(directory))
     require(type_contract(types, contract["type_keys"]) == contract["types"], "MANAGED_CONTRACT_CHANGED")
     # New unrelated enums are acceptable; consumed values and all baseline enums
@@ -164,9 +170,10 @@ def audit_candidate(directory: Path, executable: Path, identity: dict, contract:
         current = unique(script["ScriptMetadata"], root["name"])
         require(current["Signature"] == root["signature"], "TYPEINFO_SIGNATURE_CHANGED", root["name"])
         bindings.append([root["rva"], current["Address"]])
-    native = NativeAudit(executable.parent / "GameAssembly.dll", script)
+    from .native_shape import NativeShapeAudit
+    native = (NativeShapeAudit if semantic else NativeAudit)(executable.parent / "GameAssembly.dll", script)
     try:
-        for name, expected in contract["native_methods"].items():
+        for name, expected in (semantic or contract)["native_methods"].items():
             require(native.fingerprint(name) == expected, "NATIVE_CONTRACT_CHANGED", name)
         cache, unmarshal, signature = native.bridge()
         require(0 < cache < native.pe.OPTIONAL_HEADER.SizeOfImage - 8,
@@ -177,4 +184,9 @@ def audit_candidate(directory: Path, executable: Path, identity: dict, contract:
         native.close()
     data = {"schema": 1, "contract_sha256": digest(contract), "identity": identity,
             "bindings": bindings, "component_cache": cache, "unmarshal": [unmarshal, signature]}
+    if semantic is not None and identity['ui_assets'] != contract['identity']['ui_assets']:
+        from .semantic import audit_ui
+        data['proof'] = audit_ui(executable, types, identity, contract, semantic,
+                                workspace=workspace, cancel=cancel, progress=progress)
+        data['schema'] = 2
     return RuntimeProfile.from_dict(data, contract)

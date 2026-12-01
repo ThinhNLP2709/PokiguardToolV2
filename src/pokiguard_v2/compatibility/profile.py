@@ -98,7 +98,7 @@ def install_identity(executable: Path) -> dict:
     # Texture/audio payloads are not layout authority; scene/assets/catalog data
     # are. Remote Addressables changes therefore invalidate this contract too.
     layouts = [p for p in data.iterdir() if p.is_file() and
-               (p.suffix == ".assets" or p.name in {"globalgamemanagers", "boot.config"}
+               (p.suffix in {".assets", ".resS", ".resource"} or p.name in {"globalgamemanagers", "boot.config"}
                 or re.fullmatch(r"level\d+", p.name))]
     streaming = data / "StreamingAssets"
     if streaming.is_dir():
@@ -119,6 +119,8 @@ class RuntimeProfile:
     unmarshal_rva: int
     unmarshal_hex: str
     contract_sha256: str
+    schema_version: int = 1
+    proof_json: bytes = b""
 
     @property
     def identity(self) -> dict:
@@ -131,10 +133,13 @@ class RuntimeProfile:
         raise CompatibilityError("PROFILE_BINDING_MISSING", hex(baseline))
 
     def to_dict(self) -> dict:
-        return {"schema": 1, "contract_sha256": self.contract_sha256,
+        result = {"schema": self.schema_version, "contract_sha256": self.contract_sha256,
                 "identity": self.identity, "bindings": [list(p) for p in self.bindings],
                 "component_cache": self.component_cache,
                 "unmarshal": [self.unmarshal_rva, self.unmarshal_hex]}
+        if self.schema_version == 2:
+            result['proof'] = json.loads(self.proof_json)
+        return result
 
     @property
     def profile_id(self) -> str:
@@ -142,9 +147,11 @@ class RuntimeProfile:
 
     @classmethod
     def from_dict(cls, data: dict, contract: dict) -> "RuntimeProfile":
+        schema = data.get('schema')
+        require(type(schema) is int and schema in (1, 2), 'PROFILE_SCHEMA_INVALID')
         require(set(data) == {"schema", "contract_sha256", "identity", "bindings",
-                              "component_cache", "unmarshal"}, "PROFILE_SCHEMA_INVALID")
-        require(data["schema"] == 1 and data["contract_sha256"] == digest(contract),
+                              "component_cache", "unmarshal"} | ({'proof'} if schema == 2 else set()), "PROFILE_SCHEMA_INVALID")
+        require(data["contract_sha256"] == digest(contract),
                 "PROFILE_CONTRACT_MISMATCH")
         require(type(data["identity"]) is dict, "PROFILE_IDENTITY_INVALID")
         identity = data["identity"]
@@ -159,7 +166,27 @@ class RuntimeProfile:
         require(identity["metadata_version"] == contract["identity"]["metadata_version"]
                 and identity["files"]["unity"] == expected_files["unity"],
                 "PROFILE_ABI_UNSUPPORTED")
-        require(identity["ui_assets"] == contract["identity"]["ui_assets"], "PROFILE_UI_ASSETS_CHANGED")
+        if schema == 1:
+            require(identity["ui_assets"] == contract["identity"]["ui_assets"], "PROFILE_UI_ASSETS_CHANGED")
+        else:
+            from .semantic import ALGORITHM
+            proof = data['proof']
+            require(type(proof) is dict and set(proof) == {'algorithm', 'identity_sha256',
+                    'baseline_sha256', 'local_objects', 'local_sha256', 'remote'} and
+                    proof['algorithm'] == ALGORITHM and proof['identity_sha256'] == digest(identity)
+                    and proof['baseline_sha256'] == contract.get('semantic', {}).get('sha256')
+                    and type(proof['local_objects']) is int and 0 < proof['local_objects'] <= 200000
+                    and re.fullmatch('[0-9a-f]{64}', str(proof['local_sha256'])) is not None
+                    and type(proof['remote']) is dict and len(proof['remote']) <= 64
+                    and all(isinstance(k, str) and re.fullmatch('[0-9a-f]{64}', str(v))
+                            for k, v in proof['remote'].items()), 'PROFILE_UI_PROOF_INVALID')
+            require(identity['ui_assets'].keys() == contract['identity']['ui_assets'].keys(),
+                    'PROFILE_UI_FILE_SET_CHANGED')
+            for row in identity['ui_assets'].values():
+                require(type(row) is dict and set(row) == {'sha256', 'size'} and
+                        type(row['size']) is int and 0 <= row['size'] < 2**32 and
+                        re.fullmatch('[0-9a-f]{64}', str(row['sha256'])) is not None,
+                        'PROFILE_IDENTITY_INVALID')
         pairs = data["bindings"]
         require(type(pairs) is list and all(type(p) is list and len(p) == 2
                 and all(type(x) is int and 0 < x < 2**31 and x % 8 == 0 for x in p)
@@ -175,7 +202,8 @@ class RuntimeProfile:
                 and re.fullmatch("[0-9a-f]{48}", native[1]) is not None,
                 "PROFILE_NATIVE_INVALID")
         return cls(canonical(identity), tuple(sorted(tuple(p) for p in pairs)),
-                   data["component_cache"], native[0], native[1], data["contract_sha256"])
+                   data["component_cache"], native[0], native[1], data["contract_sha256"],
+                   schema, canonical(data['proof']) if schema == 2 else b'')
 
 
 def active_profile(executable: Path, *, root: Path | None = None) -> RuntimeProfile | None:

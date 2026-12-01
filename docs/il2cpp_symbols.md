@@ -36,6 +36,20 @@ Map listener của pet2321 join exact callback
 Không có absolute runtime address hoặc common delta trong source.
 [Review native, read-only và giới hạn B1/B2](petpuzzle_b19_compatibility_report.md).
 
+## 01/12/2026 — Migration probe: class combat chưa initialize ở boss room
+
+Trong nhánh thử migration trước khi ghép main, B19 được dùng làm candidate
+chẩn đoán trên source B17. Exact reverse `reverse/reverse_1.7.4-b19/script.json` cho
+`Active_TypeInfo` RVA `0x4489048`; slot runtime trong probe chỉ đọc vẫn bằng
+8 byte PE encoded usage `0x200088FF`, không phải Il2CppClass*. Board,
+ManagerMatch, ManagerRoom và WsRoomService đã resolve đúng class. Không ép
+initialize hoặc suy pointer từ token. Probe migration nay defer combat root
+chưa initialize chỉ khi khớp exact token/zero trong candidate PE; class đã có
+vẫn kiểm exact tên/namespace. Pointer hỏng/token khác file vẫn fail closed.
+Nhánh thử giữ binding key B17; main sau tích hợp giữ binding key B19 theo
+review ở trên. Không có delta chung.
+[Sửa lỗi, bằng chứng và UNKNOWN](migration_probe_fixes_20261201.md).
+
 ## 24/11/2026 — U2: B17 DTO keys projected from already-read JSON (offline)
 
 Nguồn: `reverse/reverse_1.7.4-b17/dump.cs`, `MatchPlayerSnapshotDTO` (TypeDefIndex 631). U2 chỉ
@@ -2541,3 +2555,12 @@ with Galaxy Shadow Sword14 and the operator's account/pet confirmation.
 Record this observed session identity without installing a new active-card
 classifier, guessing a new offset or invoking any game method. Damage and
 buff attribution remain unknown. [Native record](phase5/G4_BASIC_NATIVE_20261122.md).
+
+2026-12-01, migration branch: relocation-aware native proof reproduces the69
+reviewed B17 routine contracts on B19. Named routines use reachable instruction
+graphs; unnamed helpers retain the previous48-byte prefix scope at instruction
+boundaries, preserving constants, named references, writable-slot aliasing and
+bounded switch tables. This does not certify all transitive callees. TypeInfo
+bindings/cache/unmarshal remain export-derived, per attachment. No absolute
+ASLR-dependent addresses are installed. Evidence and limits:
+[B17→B19 self migration](migration_semantic_validation_20261201.md).
