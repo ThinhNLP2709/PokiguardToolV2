@@ -150,7 +150,8 @@ def audit_candidate(directory: Path, executable: Path, identity: dict, contract:
     require(identity["metadata_version"] == contract["identity"]["metadata_version"], "METADATA_ABI_CHANGED")
     require(identity["files"]["unity"] == contract["identity"]["files"]["unity"], "UNITY_ABI_CHANGED")
     require(identity["files"]["app_info"] == contract["identity"]["files"]["app_info"], "GAME_PRODUCT_CHANGED")
-    require(identity["ui_assets"] == contract["identity"]["ui_assets"], "UI_ASSETS_CHANGED")
+    require(identity["ui_assets"] == contract["identity"]["ui_assets"], "UI_ASSETS_CHANGED",
+            "File giao diện/scene đổi hash. Chưa chứng minh được UI giữ nguyên; cần kiểm tra thủ công.")
     types, script = dumper_types(str(directory)), dumper_script(str(directory))
     require(type_contract(types, contract["type_keys"]) == contract["types"], "MANAGED_CONTRACT_CHANGED")
     # New unrelated enums are acceptable; consumed values and all baseline enums

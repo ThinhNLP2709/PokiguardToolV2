@@ -117,6 +117,28 @@ chuyển sang audit cục bộ; không chấp nhận profile unsigned.
 
 ## Kiểm tra đã thực hiện
 
+### Sửa probe và báo cáo từ chối — 01/12/2026
+
+Đã sửa lỗi unpack kết quả `read_chinh_phuc_room`: API trả `(snapshot, candidates)`,
+không phải snapshot đơn lẻ. Probe chỉ yêu cầu ManagerRoom/WsRoomService đã
+initialize ở phòng boss. Board/Active/ManagerMatch có thể chưa initialize trước
+trận đầu; chỉ chấp nhận trạng thái này khi slot vẫn chứa đúng token TypeInfo
+encoded (hoặc zero ban đầu) của file GameAssembly hiện tại. Pointer hỏng, token
+khác file hoặc class sai tên/namespace vẫn bị từ chối. Không gọi game để ép initialize.
+
+File UI đổi hash không còn khiến luồng thoát trước khi tạo job. Tool vẫn chặn
+activation, nhưng chạy reverse/audit để lưu `preflight.json`, `diagnostics.json`
+và `result.json`. Báo cáo tách raw hash khác với kết luận UI thực sự đổi; tương
+tự, native fingerprint khác chưa chứng minh code khác ngữ nghĩa. Các kiểm tra
+managed, enum, closed ABI, TypeInfo và toàn bộ fingerprint được ghi độc lập.
+CLI trả đường dẫn job; GUI ghi đường dẫn vào event `compatibility_migration_failed`.
+Lần đầu nhánh chẩn đoán này cũng có thể tải toolchain, dù cuối cùng bị từ chối.
+
+Đây chưa phải cơ chế tự chấp nhận mọi asset bị Unity serialize lại hoặc helper
+native đổi địa chỉ. B19 vẫn cần kiểm tra thủ công những phần UNKNOWN; không
+thêm hash B19 vào allowlist, không bỏ gate UI/native hoặc chuyển qualification cũ.
+Xem [kết quả và giới hạn](migration_probe_fixes_20261201.md).
+
 - Reverse B17 từ game thật bằng chính toolchain tải mới: CLI thành công, tạo
   đủ dump.cs/script.json/il2cpp.h; audit lại contract đạt; `--prepare` giữ pending.
 - UI offline: nút phản hồi B17 đã hỗ trợ, 0 lỗi render, 0 Start/Resume, worker

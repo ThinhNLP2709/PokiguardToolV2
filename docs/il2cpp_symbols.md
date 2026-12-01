@@ -1,5 +1,18 @@
 # IL2CPP symbols — Phase 1
 
+## 01/12/2026 — Migration probe: class combat chưa initialize ở boss room
+
+B19 chỉ dùng làm bằng chứng chẩn đoán, chưa được thêm vào allowlist/profile
+production. Exact reverse `reverse/reverse_1.7.4-b19/script.json` cho
+`Active_TypeInfo` RVA `0x4489048`; slot runtime trong probe chỉ đọc vẫn bằng
+8 byte PE encoded usage `0x200088FF`, không phải Il2CppClass*. Board,
+ManagerMatch, ManagerRoom và WsRoomService đã resolve đúng class. Không ép
+initialize hoặc suy pointer từ token. Probe migration nay defer combat root
+chưa initialize chỉ khi khớp exact token/zero trong candidate PE; class đã có
+vẫn kiểm exact tên/namespace. Pointer hỏng/token khác file vẫn fail closed.
+Các RVA B17 dùng làm binding key được giữ nguyên; không có delta chung.
+[Sửa lỗi, bằng chứng và UNKNOWN](migration_probe_fixes_20261201.md).
+
 ## 24/11/2026 — U2: B17 DTO keys projected from already-read JSON (offline)
 
 Nguồn: `reverse/reverse_1.7.4-b17/dump.cs`, `MatchPlayerSnapshotDTO` (TypeDefIndex 631). U2 chỉ

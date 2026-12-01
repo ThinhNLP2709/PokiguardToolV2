@@ -1351,6 +1351,14 @@ its bounded worker summary. [Report](phase5/B17_REPLY_DRAIN_REVIEW_20261118.md).
 
 # Giới hạn tự migration địa chỉ
 
+01/12/2026: sửa probe unpack kết quả reader phòng và phân biệt combat TypeInfo
+chưa initialize với pointer lỗi bằng exact token trong candidate PE. Việc
+defer này không chứng minh board, geometry hoặc gameplay đã tương thích. UI
+hash/native fingerprint khác vẫn chặn activation và có báo cáo riêng, không
+được ghi thành semantic change khi chưa chứng minh. Mapping board, pitch,
+solver, normal input và qualifications giữ nguyên.
+[Kết quả B19 và giới hạn](migration_probe_fixes_20261201.md).
+
 Nhánh self-service giữ nguyên calibration/pitch, pacing và jitter đã có. Nó
 chặn thay đổi serialized UI assets/catalog và fingerprint các routine HUD/tâm
 ô trước khi thử probe geometry Start chỉ đọc. Probe đó không được ghi thành
