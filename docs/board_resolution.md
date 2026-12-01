@@ -1,5 +1,23 @@
 # Board instance resolution — Phase 1
 
+## 01/12/2026 — B19 manual migration, room/map read-only
+
+Source `main` dùng exact B19 TypeInfo/native anchors; không đổi công thức
+board→pixel, solver, policy, jitter/pacing, calibration/default/fallback.
+Paired disassembly SolveBoard/GetCellBaseWorldPosition, HUD constants và
+consumed Dot/multiplier layouts giữ nguyên trong phạm vi audit. B19 combat
+64 tâm ô/112 swap và ACK thực vẫn UNKNOWN tới B1; dữ liệu B17 không được
+ghi thành acceptance B19.
+
+Read-only foreground1280×640: room No.11/pet2321/displayLevel185, Start
+ownership/phase0/interactable/Canvas và ba sample geometry ổn định, rect
+normalized`[0.70462963,0.83055556,0.92222222,0.90833333]`.
+Map Thời gian tìm đúng Button pet2321 theo manager panel/server metadata,
+rect`[0.50718468,0.67284835,0.64125803,0.85987672]`, không lấy badge/huntOrder
+làm tọa độ. Listener độc lập xác minh exact closure pet/manager/callback.
+Production poll ba lần nhận đúng room, ba lần nhận đúng island. Không gửi input.
+[Báo cáo và bằng chứng](petpuzzle_b19_compatibility_report.md).
+
 ## 21/11/2026 — B17 response context native BASIC1/REASONING1 closure
 
 Source c50977f8 remains483 Python files byte-identical. The exact room is

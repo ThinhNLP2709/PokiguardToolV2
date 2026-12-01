@@ -73,7 +73,7 @@ def compatibility_root() -> Path:
 
 
 def contract_path() -> Path:
-    return Path(__file__).resolve().parents[1] / "resources" / "compatibility_b17.json"
+    return Path(__file__).resolve().parents[1] / "resources" / "compatibility_b19.json"
 
 
 def load_contract() -> dict:
@@ -184,7 +184,7 @@ def active_profile(executable: Path, *, root: Path | None = None) -> RuntimeProf
     assembly = executable.parent / "GameAssembly.dll"
     build = file_hash(assembly)
     if build in SUPPORTED_GAME_ASSEMBLY_SHA256:
-        return None  # Preserve the existing built-in B17 attachment path.
+        return None  # Preserve the current built-in B19 attachment path.
     location = (root or compatibility_root()) / "profiles" / f"{build}.json"
     require(location.is_file(), "GAME_BUILD_INCOMPATIBLE", "Chạy Cập nhật tương thích trong Cài đặt.")
     record = load_json(location)

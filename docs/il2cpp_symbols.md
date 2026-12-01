@@ -1,5 +1,41 @@
 # IL2CPP symbols — Phase 1
 
+## 01/12/2026 — B19 builtin, migration thủ công từ B17
+
+Game VERSION `APIConfig.VERSION = "1.7.4.19"`, metadata111. Exact assembly
+SHA-256 `2b04f6cf842233b8cc62e99a849d680ebe09be008e6aba2fc8315b52158af095`.
+Reverse mới tạo trực tiếp từ game chỉ đọc bằng pinned Il2CppDumper3.2.1;
+`reverse/reverse_1.7.4-b19/README.md` và provenance lưu đầy đủ input/output.
+
+| Exact TypeInfo | B19 RVA |
+| --- | --- |
+| `Board_TypeInfo` | `0x4489040` |
+| `Active_TypeInfo` | `0x4489048` |
+| `ManagerMatch_TypeInfo` | `0x4489030` |
+| `ManagerRoom_TypeInfo` | `0x4454C10` |
+| `WsRoomService_TypeInfo` | `0x43FDE60` |
+| `RoomCoopV2View_TypeInfo` | `0x43EC8A8` |
+| `ChinhPhucDataService_TypeInfo` | `0x43EB8E8` |
+| `Active.PlayerStats_TypeInfo` | `0x4458408` |
+| `ActivePVP.PlayerStats_TypeInfo` (không dùng cho co-op) | `0x4401760` |
+| `ChatService.<>c__DisplayClass328_0_TypeInfo` | `0x43FAEB0` |
+
+Đủ39 root match exact export/signature,35 delta riêng biệt; bảng đầy đủ trong
+`src/pokiguard_v2/resources/compatibility_b19.json` và fixture migration B19.
+289 consumed field bindings/43 selected layouts giữ nguyên offset/type/static
+ownership;1.722 baseline enums, closed ABI và opening JSON contracts khớp B17.
+11 class chưa initialize trong scene có slot đúng encoded/null trong PE;
+28 class đã initialize khớp tên/namespace. Không ép initialize từ external tool.
+
+Component cache `0x46C61C0` join runtime tới UnityPlayer`0x1197500`, cùng
+load/store wrapper và literal. Unmarshal24byte unique tại`0x1CF60FC`:
+`f6c301740d488bcbe8276155fe488bd8eb03488b1b4885db`.
+Il2CppClass.static_fields vẫn+0x98,16 Unity native signatures giữ nguyên.
+Map listener của pet2321 join exact callback
+`ManagerChinhPhuc.<>c__DisplayClass41_0.<OnReceived>b__0` RVA`0x1514A50`.
+Không có absolute runtime address hoặc common delta trong source.
+[Review native, read-only và giới hạn B1/B2](petpuzzle_b19_compatibility_report.md).
+
 ## 24/11/2026 — U2: B17 DTO keys projected from already-read JSON (offline)
 
 Nguồn: `reverse/reverse_1.7.4-b17/dump.cs`, `MatchPlayerSnapshotDTO` (TypeDefIndex 631). U2 chỉ

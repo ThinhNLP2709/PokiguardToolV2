@@ -1,4 +1,4 @@
-"""Maintainer-only compiler for the reviewed B17 contract shipped in the app."""
+"""Maintainer-only compiler for a manually reviewed build contract."""
 from __future__ import annotations
 import argparse
 import json
@@ -14,6 +14,7 @@ def main() -> int:
     parser.add_argument("--reverse", type=Path, required=True)
     parser.add_argument("--audit", type=Path, required=True)
     parser.add_argument("--exe", type=Path, required=True)
+    parser.add_argument("--baseline", required=True, help="Reviewed build label, e.g. PetPuzzle 1.7.4-b19")
     parser.add_argument("--output", type=Path, default=contract_path())
     args = parser.parse_args()
     proof = json.loads(args.audit.read_text("utf-8"))
@@ -42,7 +43,7 @@ def main() -> int:
         cache, unmarshal, signature = native.bridge()
     finally:
         native.close()
-    contract = {"schema": 1, "baseline": "PetPuzzle 1.7.4-b17", "identity": install_identity(args.exe),
+    contract = {"schema": 1, "baseline": args.baseline, "identity": install_identity(args.exe),
                 "roots": roots, "type_keys": sorted(keys), "types": type_contract(types, sorted(keys)),
                 "header": header_layouts(args.reverse), "enums": enum_contract(types),
                 "native_methods": methods, "native_bridge": [cache, unmarshal, signature],

@@ -1,5 +1,18 @@
 # PokiguardToolV2
 
+01/12/2026: source `main` đã migration thủ công sang game **Pet Puzzle
+1.7.4.19 (B19)**. Reverse,762 offline tests và probe room/map chỉ đọc đã đạt;
+chưa chạy B1/B2. Solver/policy/input giữ nguyên.
+[Báo cáo B19](docs/petpuzzle_b19_compatibility_report.md).
+
+## Bản phát hành v1.3.9 — B19
+
+Hỗ trợ Pet Puzzle1.7.4.19 với profile builtin được migration thủ công; giữ
+gameplay/Suy luận của v1.3.8. Cập nhật qua **Cài đặt → Cập nhật tool** hoặc
+tải ZIP từ [GitHub Releases](https://github.com/ThinhNLP2709/PokiguardToolV2/releases).
+Chưa nghiệm thu trận B1/B2 trên B19.
+[Nội dung và phạm vi](docs/v1.3.9_release_report.md).
+
 Source làm việc bổ sung **G4 Combo (Shadow Sword)**: nội tại theo tổng viên
 hiệu dụng sau nhân x2…x7 trong một nước, gồm cascade; có Cơ bản/Suy luận và
 setup có giới hạn. Đã thêm hai route tiến hóa, giảm Kiếm chừa cho boss và ẩn

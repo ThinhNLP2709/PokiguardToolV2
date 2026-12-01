@@ -11,7 +11,7 @@ SRC = ROOT / "src"
 
 datas = [
     (str(SRC / "pokiguard_v2/resources/update_config.json"), "pokiguard_v2/resources"),
-    (str(SRC / "pokiguard_v2/resources/compatibility_b17.json"), "pokiguard_v2/resources"),
+    (str(SRC / "pokiguard_v2/resources/compatibility_b19.json"), "pokiguard_v2/resources"),
     (str(SRC / "pokiguard_v2/resources/compatibility_catalog.json"), "pokiguard_v2/resources"),
     (
         str(SRC / "pokiguard_v2" / "resources" / "reset_capabilities.json"),

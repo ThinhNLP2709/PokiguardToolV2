@@ -1,4 +1,4 @@
-"""Address-only proof against a compact, shipped B17 contract.
+"""Address-only proof against the current reviewed, shipped build contract.
 
 No source rewriting, heap scans, native invocation or guessed offsets. A change
 to a consumed layout or protected native routine requires a new tool release.

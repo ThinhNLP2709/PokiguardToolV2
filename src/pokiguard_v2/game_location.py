@@ -20,11 +20,11 @@ _VERSIONED_NAME = re.compile(
 )
 _LEGACY_NAMES = frozenset({"pokiguard.exe", "petpuzzle.exe"})
 
-# Runtime layouts are verified only for the exact current 1.7.4-b17 binary.
+# Runtime layouts are verified only for the exact current 1.7.4-b19 binary.
 # Future executable names may still resolve in Settings, but attachment must
 # fail closed until their GameAssembly fingerprint is reverse-verified.
 SUPPORTED_GAME_ASSEMBLY_SHA256 = frozenset(
-    {"bb456547ac1df7f5b036c3d738496e9c375b977a309547a80b7e7dd87b411bc7"}
+    {"2b04f6cf842233b8cc62e99a849d680ebe09be008e6aba2fc8315b52158af095"}
 )
 
 

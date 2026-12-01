@@ -1,5 +1,10 @@
 # Tự cập nhật tương thích khi game đổi build
 
+01/12/2026: builtin source đã migration thủ công sang **B19** trên `main`.
+Contract hiện tại là `compatibility_b19.json`, binding key theo RVA B19; B17
+contract giữ làm evidence lịch sử. Không nhập nhánh sửa probe/chẩn đoán
+`codex/migration-validation-fixes`. [Report B19](petpuzzle_b19_compatibility_report.md).
+
 Triển khai trên nhánh `codex/self-service-compatibility`, tách từ checkpoint
 `7abb167c0a97f1787d99cb2d415b6df71feea09d`. Nhánh gốc
 `codex/phase3a2-board-repair` và các ZIP v1.3.6 trước đó được giữ nguyên.
@@ -16,14 +21,14 @@ Triển khai trên nhánh `codex/self-service-compatibility`, tách từ checkpo
 4. Khi báo thành công, bắt đầu lượt chạy mới. Không chuyển checkpoint hay
    chứng nhận gameplay của build cũ sang build mới.
 
-Build B17 đã được hỗ trợ sẵn nên nút trả về ngay, không tải hoặc thay profile.
+Build B19 đã được hỗ trợ sẵn nên nút trả về ngay, không tải hoặc thay profile.
 Với build mới, app tự tải Il2CppDumper 3.2.1 và .NET 10.0.15 portable đã khóa
 checksum. Không cần Python, Git, bộ reverse riêng hoặc quyền administrator.
 Lần đầu cần Internet; lần sau dùng cache đã kiểm lại từ archive gốc.
 
 ## Phạm vi tự động chấp nhận
 
-Chỉ nhận profile **đổi địa chỉ** trong contract B17 đã chứng minh:
+Chỉ nhận profile **đổi địa chỉ** trong contract hiện tại đã chứng minh:
 
 - Đúng hash/kích thước launcher, GameAssembly, UnityPlayer, metadata, app.info;
   metadata111, PE x64. UnityPlayer phải giữ nguyên.
@@ -47,7 +52,7 @@ migration tự động cho mọi phiên bản game.
 ## Cách tích hợp mà không đổi gameplay
 
 Profile bất biến gắn với từng `Win32RemoteMemory`/attachment. Resolver dùng
-RVA B17 như khóa binding và đọc RVA của profile tương ứng. Native reader dùng
+RVA của builtin hiện tại như khóa binding và đọc RVA của profile tương ứng. Native reader dùng
 cùng object profile. Không monkeypatch globals hoặc sửa code/EXE khi migration.
 
 Không có external profile thì B17 đi đúng đường built-in cũ. Solver, scoring,

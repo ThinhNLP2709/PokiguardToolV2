@@ -105,11 +105,11 @@ class GameLocationTests(unittest.TestCase):
             validate_supported_game_assembly(game_assembly)
         self.assertEqual("GAME_BUILD_INCOMPATIBLE", context.exception.reason)
 
-    def test_only_reverse_verified_b17_layout_hash_is_enabled(self) -> None:
+    def test_only_reverse_verified_b19_layout_hash_is_enabled(self) -> None:
         self.assertEqual(
             SUPPORTED_GAME_ASSEMBLY_SHA256,
             frozenset(
-                {"bb456547ac1df7f5b036c3d738496e9c375b977a309547a80b7e7dd87b411bc7"}
+                {"2b04f6cf842233b8cc62e99a849d680ebe09be008e6aba2fc8315b52158af095"}
             ),
         )
 

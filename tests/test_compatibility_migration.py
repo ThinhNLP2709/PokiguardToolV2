@@ -44,7 +44,7 @@ class ProfileTests(unittest.TestCase):
         self.assertEqual(55, len(self.contract['types']))
         self.assertEqual(69, len(self.contract['native_methods']))
         self.assertGreater(len(self.contract['header']), 2400)
-        self.assertEqual(1722, len(self.contract['enums']))
+        self.assertEqual(1724, len(self.contract['enums']))
 
     def test_roundtrip_is_immutable(self):
         data = self.profile.to_dict()
@@ -421,6 +421,11 @@ class DesktopIsolationTests(unittest.TestCase):
         self.assertEqual('v1.3.8', release138['version'])
         self.assertFalse(release138['runtime_profile_authority'])
         self.assertEqual({'src/pokiguard_v2/version.py'}, set(release138['reviewed_files']))
+        release139 = p.load_json(root / 'tests/fixtures/compatibility/release_139.json')
+        self.assertEqual('pokiguard.compatibility.release-label.v1', release139['schema'])
+        self.assertEqual('v1.3.9', release139['version'])
+        self.assertFalse(release139['runtime_profile_authority'])
+        self.assertEqual({'src/pokiguard_v2/version.py'}, set(release139['reviewed_files']))
         skill = p.load_json(root / 'tests/fixtures/compatibility/active_skill_evidence_20261123.json')
         self.assertEqual('pokiguard.compatibility.active-skill-evidence.v1', skill['schema'])
         self.assertFalse(skill['runtime_profile_authority'])
@@ -445,6 +450,13 @@ class DesktopIsolationTests(unittest.TestCase):
         for name, expected in u2['added_files'].items():
             self.assertEqual(expected, hashlib.sha256((root/name).read_bytes().replace(b'\r\n', b'\n')).hexdigest(), name)
         timing = p.load_json(root / 'tests/fixtures/compatibility/mega_swap_control_20261124.json')
+        b19 = p.load_json(root / 'tests/fixtures/compatibility/b19_migration_20261201.json')
+        self.assertEqual('pokiguard.compatibility.b19-constants.v1', b19['schema'])
+        self.assertEqual('e7529b4f', b19['baseline_commit'])
+        self.assertFalse(b19['runtime_profile_authority'] or b19['read_policy_changed'] or
+                         b19['input_policy_changed'] or b19['gameplay_decision_changed'])
+        self.assertEqual(7, len(b19['reviewed_files']))
+        self.assertEqual(42, sum(len(v['constants']) for v in b19['reviewed_files'].values()))
         self.assertFalse(timing['runtime_profile_authority'])
         self.assertFalse(timing['native_acceptance'])
         self.assertEqual({'src/pokiguard_v2/reasoning_calibration.py',
@@ -460,7 +472,7 @@ class DesktopIsolationTests(unittest.TestCase):
                 self.assertEqual(expected, record['before_sha256'], name)
                 self.assertNotEqual(record['before_sha256'], record['after_sha256'], name)
                 expected = record['after_sha256']
-            for label in (release, release138):  # each release label starts from the previous one
+            for label in (release, release138, release139):  # each release label starts from the previous one
                 if name in label['reviewed_files']:
                     record = label['reviewed_files'][name]
                     self.assertEqual(expected, record['before_sha256'], name)
@@ -485,6 +497,11 @@ class DesktopIsolationTests(unittest.TestCase):
                 record = u4['reviewed_files'][name]
                 self.assertEqual(expected, record['before_sha256'], name)
                 self.assertNotEqual(record['before_sha256'], record['after_sha256'], name)
+                expected = record['after_sha256']
+            if name in b19['reviewed_files']:
+                record = b19['reviewed_files'][name]
+                self.assertEqual(expected, record['before_sha256'], name)
+                self.assertTrue(record['ast_equal_without_constants'])
                 expected = record['after_sha256']
             current = (root / name).read_bytes().replace(b'\r\n', b'\n')
             self.assertEqual(expected, hashlib.sha256(current).hexdigest(), name)
@@ -525,17 +542,17 @@ class DesktopIsolationTests(unittest.TestCase):
         self.assertEqual(['read'], [c[0] for c in memory.mock_calls])
 
 
-class RealB17AuditTests(unittest.TestCase):
+class RealB19AuditTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.directory = Path(__file__).resolve().parents[1] / 'reverse/reverse_1.7.4-b17'
+        cls.directory = Path(__file__).resolve().parents[1] / 'reverse/reverse_1.7.4-b19'
         cls.exe = Path('D:/pc/PetPuzzle-1.7.4.exe')
         if not cls.exe.is_file() or not cls.directory.is_dir():
-            raise unittest.SkipTest('local B17 evidence is not installed')
+            raise unittest.SkipTest('local B19 evidence is not installed')
         cls.contract = p.load_contract()
         cls.identity = p.install_identity(cls.exe)
         if cls.identity != cls.contract['identity']:
-            raise unittest.SkipTest('the real game has moved past B17')
+            raise unittest.SkipTest('the real game is not the reviewed B19 build')
 
     def test_real_dump_and_binary_reproduce_all_baseline_bindings(self):
         profile = audit_candidate(self.directory, self.exe, self.identity, self.contract)
