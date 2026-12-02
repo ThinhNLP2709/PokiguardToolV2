@@ -111,6 +111,32 @@ tiên; không tiêu Mana làm mất một skill đã sẵn trừ khi thẻ cứu
 - **Tấn công / sát thương gốc / thẻ chiêu:** giữ logic hiện có; Suy luận chỉ thêm kiểm kill đo được.
 - **Hồi sinh đồng đội (REVIVE_ALLY):** chỉ Coop, cần chọn mục tiêu → để sau U13.
 
+## 5b. Đã đọc thật (02/12/2026) và thẻ nhiệm vụ
+
+Watcher (`tools/card_library_watcher.py`, chỉ đọc) lấy được `CardData` thật của các tài khoản user:
+`ATTACK` (Tấn công, 150–160 Mana), `HEALTH` (Hồi 250/350/500/1000 HP), `MANA` (Hồi 100 Mana), `POWER`
+(Hồi 50 Nộ), `HEAL_CELL` (Hồi Sinh Tế Bào), `REFLECT_FULL` (Phản Dame Toàn Phần), `DEATH_WARD` (Thẻ Tử Thần:
+lần đầu máu về 0 thì còn 1 máu, 1 lần/trận, không mất lượt, có hạn 30 ngày), `DOMAIN_EXPANSION` (Triển Khai
+Lãnh Địa). Danh sách: [card_catalog_observed_20261202.md](card_catalog_observed_20261202.md). Thư viện
+(`CardLibEntryDTO`) chưa đọc được trong phiên này.
+
+Chính sách bổ sung:
+- **DEATH_WARD:** thụ động phòng chết; nếu cần bấm để kích hoạt thì bấm sớm khi có đe dọa chết người (1 lần/trận).
+- **HEALTH/MANA/POWER số tuyệt đối:** dùng khi lượng hồi không tràn tối đa và giúp ngay (Mana/Nộ đủ skill lượt
+  này; máu vượt mức đòn lượt tới). Ưu tiên thẻ có `count` lớn (không sợ hết) trước thẻ hiếm.
+
+**C8 — Triển Khai Lãnh Địa (`DOMAIN_EXPANSION`, 300 Mana):** mở lãnh địa 10 lượt của ta, server đưa **3 nhiệm
+vụ để chọn 1** (`DomainMissionPanel`, `domain.one_of_three`, `domain.pick_one`, tin `MATCH_DOMAIN_PICK`); hoàn
+thành trong hạn thì boss nhận 300.000–2.000.000 sát thương theo độ khó. Cần:
+1. **Bằng chứng:** ghi tin server có danh sách nhiệm vụ (loại, yêu cầu, độ khó, thưởng) và tin chọn
+   (`MATCH_DOMAIN_PICK`) qua kênh dispatcher sẵn có; giải mã khóa `domain.m.<loại>`.
+2. **Mô hình khả thi:** với mỗi nhiệm vụ, ước lượng có hoàn thành được trong số lượt còn lại không từ bàn hiện
+   tại (viên mục tiêu đang có, nước tạo combo, tốc độ ăn quan sát trong run); không có xác suất tự chế — chỉ
+   xếp hạng theo khoảng (chắc được / có thể / khó) và thưởng.
+3. **Chọn:** ưu tiên nhiệm vụ "chắc được" có thưởng lớn nhất; nếu không có, nhiệm vụ "có thể" dễ nhất.
+4. **Bấm chọn:** là thao tác giao diện mới (bấm 1 trong 3 dòng) → cần toạ độ có bằng chứng và user duyệt
+   (D-C6). Trước khi có, AI **không dùng** thẻ này (user tự dùng).
+
 ## 6. Live cần có (khi tới C1/C6)
 
 1. Một trận mỗi bộ thẻ hỗ trợ user có (đã chọn sẵn), chế độ Cơ bản, để C1 ghi `elementTypeCard` + mô tả thật
@@ -133,3 +159,5 @@ tiên; không tiêu Mana làm mất một skill đã sẵn trừ khi thẻ cứu
 - **D-C3 Phản Dame:** chỉ bật khi đòn boss lượt tới lớn (đề xuất) hay bật mỗi khi hết hồi chiêu và đủ Mana?
 - **D-C4 Cơ bản:** giữ chỉ nhận diện (đề xuất) hay cho Cơ bản dùng thẻ hồi máu theo ngưỡng đơn giản?
 - **D-C5 Thẻ lạ:** không dùng tới khi có mô tả được duyệt (đề xuất) hay cho dùng theo mô tả chữ đọc được?
+- **D-C6 Thẻ nhiệm vụ (Triển Khai Lãnh Địa):** cho AI bấm chọn 1 trong 3 nhiệm vụ trên bảng (thao tác giao diện mới)
+  sau khi có bằng chứng toạ độ và log nhiệm vụ (đề xuất), hay để user tự dùng thẻ này?

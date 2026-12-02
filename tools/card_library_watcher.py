@@ -68,13 +68,25 @@ def parse_object(memory, address, fields, size):
     return record
 
 
+_TYPE = __import__('re').compile(r'^[A-Z][A-Z0-9_]{1,40}$')
+# Stale heap words can point at unrelated strings (UI node names, even a session token).
+_SECRET = __import__('re').compile(r'eyJ[A-Za-z0-9_-]{8,}\.|[A-Za-z0-9_-]{40,}')
+
+
 def plausible(record, kind):
+    """Keep only well-formed card records; anything that looks like a secret drops the record."""
     if record is None or not record.get('name') or len(record['name']) > 120:
+        return False
+    if any(type(v) is str and _SECRET.search(v) for v in record.values()):
         return False
     numbers = [v for k, v in record.items() if type(v) is int]
     if any(abs(v) > 10**12 for v in numbers):
         return False
-    return (record.get('refId', 1) or 0) >= 0 if kind == 'library' else (record.get('cardId') or 0) >= 0
+    if kind == 'library':
+        return (record.get('refId') or 0) >= 0
+    return (_TYPE.match(record.get('elementTypeCard') or '') is not None and bool(record.get('description'))
+            and (record.get('cardId') or 0) > 0 and 0 <= (record.get('cooldownTurns') or 0) <= 99
+            and 0 <= (record.get('conditionUse') or 0) <= 100_000 and 0 <= (record.get('level') or 0) <= 999)
 
 
 def identity(record, kind):

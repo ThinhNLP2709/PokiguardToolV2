@@ -72,6 +72,14 @@ class WatcherParseTests(unittest.TestCase):
             self.assertEqual(2, len(json.loads((out / 'card_catalog.json').read_text(encoding='utf-8'))))
             self.assertIn('Phản Dame Toàn Phần', (out / 'card_catalog.md').read_text(encoding='utf-8'))
 
+    def test_stale_words_and_secret_looking_strings_are_dropped(self):
+        good = dict(cardId=27, name='Phản Dame Toàn Phần', elementTypeCard='REFLECT_FULL', description='Phản lại 100%',
+                    conditionUse=200, cooldownTurns=1, level=1)
+        self.assertTrue(plausible(good, 'card'))
+        self.assertFalse(plausible(dict(good, elementTypeCard='hlCupMote3'), 'card'))  # UI node, not a card type
+        self.assertFalse(plausible(dict(good, elementTypeCard='eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiIx.sig'), 'card'))
+        self.assertFalse(plausible(dict(good, description=''), 'card'))
+
     def test_a_broken_string_rejects_the_whole_record(self):
         memory = FakeMemory()
         broken = memory.object(READ_SIZE['library'], [(0x20, 'Q', 0x1234_5678)])  # name points nowhere
