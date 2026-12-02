@@ -49,6 +49,13 @@ BASIC giữ nguyên và vẫn là mặc định. Đây là chỉ đạo sản ph
 - **Chưa chốt:** hoãn tiến hóa/giữ skill (D-U6), đọc bộ nhớ mới (D-U2), văn bản đồng ý gửi dữ
   liệu (D-U3), S02 dùng sát thương quan sát trong trận.
 
+### Thẻ bài trong trận — người dùng chốt 02/12/2026
+
+- Suy luận được phép dùng các thẻ (hỗ trợ, hồi phục, tấn công, skill) **user đã chọn sẵn trước khi farm**, sau
+  khi đã vào trận. Không mua, không đổi bộ thẻ, không thao tác thẻ ngoài trận. Plan:
+  [card_reasoning_plan.md](opus/card_reasoning_plan.md). Các quyết định D-C1..D-C5 trong plan chờ user chốt.
+- Bối cảnh recovery (user quan sát): game giữ bộ thẻ khi thoát/vào lại phòng; lỗi phòng rỗng chưa tái hiện được.
+
 ### G5 Galaxy Aquar và G17 Galaxy Hollyfrost Fox — người dùng chốt 01/12/2026
 
 - **Tên gọi:** Galaxy Aquar = **G5** (thẻ `GALAXY_AQUAR`); Galaxy Hollyfrost Fox = **G17** (thẻ
