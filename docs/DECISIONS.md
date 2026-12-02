@@ -55,6 +55,17 @@ BASIC giữ nguyên và vẫn là mặc định. Đây là chỉ đạo sản ph
   khi đã vào trận. Không mua, không đổi bộ thẻ, không thao tác thẻ ngoài trận. Plan:
   [card_reasoning_plan.md](opus/card_reasoning_plan.md). Các quyết định D-C1..D-C5 trong plan chờ user chốt.
 - Bối cảnh recovery (user quan sát): game giữ bộ thẻ khi thoát/vào lại phòng; lỗi phòng rỗng chưa tái hiện được.
+- **D-C1 (03/12/2026):** mỗi lượt được dùng **1 thẻ hỗ trợ** mà không mất lượt. Ví dụ thiếu Mana/Nộ thì dùng thẻ
+  bơm cho đủ rồi bấm skill ngay trong lượt đó.
+- **D-C2:** Hồi Sinh Tế Bào (và thẻ hồi máu) dùng khi máu thấp so với sức đánh của boss (vd skill boss có thể rút
+  nửa cây máu) hoặc máu < 35%; ngưỡng linh hoạt theo tình huống.
+- **D-C3:** Phản Dame bật khi bàn có nhiều Kiếm mà ta phải ăn Mana/Nộ để ra skill (không chặn được Kiếm cho boss),
+  hoặc khi boss đủ Mana để ra skill gây sát thương.
+- **D-C4:** Cơ bản tạm thời không dùng thẻ hỗ trợ; đang dạy Suy luận nhận diện thẻ mang theo, dùng thẻ hỗ trợ và ra
+  skill phù hợp.
+- **D-C5:** thẻ không có trong Thư viện (`card_library_b19_20261203.json`) hoặc chưa biết thì không dùng.
+- **D-C6:** AI tự chọn nhiệm vụ của Triển Khai Lãnh Địa: đọc nhiệm vụ và chọn đúng; nếu chưa đủ dữ liệu thì làm
+  watcher riêng chạy nhiều trận dùng thẻ đó để thu dữ liệu nhiệm vụ, rồi dạy thêm.
 
 ### G5 Galaxy Aquar và G17 Galaxy Hollyfrost Fox — người dùng chốt 01/12/2026
 

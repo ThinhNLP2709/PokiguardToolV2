@@ -151,7 +151,11 @@ thành trong hạn thì boss nhận 300.000–2.000.000 sát thương theo độ
   Suy luận **tắt dùng thẻ cho trận đó** (Cơ bản vẫn đánh), ghi sự kiện `card_deck_missing_or_changed` kèm số
   thẻ, phòng, lượt để lần sau phân tích. Không tự vào/ra phòng để "sửa" bộ thẻ.
 
-## 8. Quyết định cần user
+## 8. Quyết định (user chốt 03/12/2026, chi tiết trong DECISIONS.md)
+
+D-C1: 1 thẻ hỗ trợ mỗi lượt, không mất lượt (bơm Mana/Nộ rồi skill ngay). D-C2: hồi máu theo sức đánh boss hoặc < 35%, linh hoạt. D-C3: Phản Dame khi bàn nhiều Kiếm mà ta phải ăn Mana/Nộ, hoặc boss đủ Mana ra skill. D-C4: Cơ bản chưa dùng thẻ hỗ trợ. D-C5: thẻ ngoài Thư viện không dùng. D-C6: AI tự chọn nhiệm vụ; thiếu dữ liệu thì watcher riêng thu nhiều trận.
+
+### Câu hỏi ban đầu
 
 - **D-C1 Ngân sách Mana:** khi Mana không đủ cho cả skill pet và thẻ hỗ trợ (vd Phản Dame 200), ưu tiên skill
   pet (đề xuất) hay thẻ?
