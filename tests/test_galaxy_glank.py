@@ -235,7 +235,7 @@ class GalaxyReasoningDeliveryTests(unittest.TestCase):
             self.assertIsInstance(session, GalaxyReasoningSession)
             self.assertEqual(session.prepare_options(), {})
             session.bind_run("OFFLINE_GALAXY", Path(temp) / "farm")
-            self.assertEqual(prepare_reasoning_options_safely(session), {"galaxy_reasoning": True})
+            self.assertEqual(prepare_reasoning_options_safely(session), {"galaxy_reasoning": True, "support_cards": True})
             self.assertIn("G2", ai_status_text(observed[-1]))
             session.stop()
             self.assertTrue(session.wait_closed(.01))

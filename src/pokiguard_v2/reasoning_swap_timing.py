@@ -411,7 +411,10 @@ def prepare_reasoning_options_safely(session):
     try:
         options = session.prepare_options()
         return options if type(options) is dict and set(options) <= {
-            "selection_adapter", "swap_timing_adapter", "galaxy_reasoning", "g4_reasoning_budget_ms"} and (
+            "selection_adapter", "swap_timing_adapter", "galaxy_reasoning", "g4_reasoning_budget_ms",
+            "support_cards"} and (
+            "support_cards" not in options or (
+                type(options["support_cards"]) is bool and options.get("galaxy_reasoning") is True)) and (
             "galaxy_reasoning" not in options or type(options["galaxy_reasoning"]) is bool) and (
             "g4_reasoning_budget_ms" not in options or (
                 options.get("galaxy_reasoning") is True

@@ -3434,7 +3434,7 @@ def _create_shared_combat_runtime(
 def run(args: argparse.Namespace, *, shared_runtime: SharedCombatRuntime | None = None,
         shadow_adapter: Any | None = None, selection_adapter: Any | None = None,
         swap_timing_adapter: Any | None = None, galaxy_reasoning: bool = False,
-        g4_reasoning_budget_ms: int = 150) -> int:
+        g4_reasoning_budget_ms: int = 150, support_cards: bool = False) -> int:
     _validate_args(args)
 
     if (
@@ -3512,6 +3512,7 @@ def run(args: argparse.Namespace, *, shared_runtime: SharedCombatRuntime | None 
         ),
         galaxy_reasoning=galaxy_reasoning,
         g4_reasoning_budget_ms=g4_reasoning_budget_ms,
+        support_cards=support_cards,
         # Probed damage evidence must outlive this per-attempt policy instance
         # so a farm run's later matches reuse what earlier casts measured.
         shared_measures=True,
@@ -4156,6 +4157,24 @@ def run(args: argparse.Namespace, *, shared_runtime: SharedCombatRuntime | None 
                 or pending.identity.action is not PolicyAction.CAST
             ):
                 return False
+            if pending.consumes_turn is False:
+                # D-C1 support card: same turn, the card itself shows it was used.
+                try:
+                    _participants, support_cards_after = provider.read_current_combat_evidence()
+                except (OSError, RuntimeError, ValueError):
+                    return False
+                card_after = next((card for card in support_cards_after
+                                   if card.object_address == pending.card_object_address), None)
+                same_turn = getattr(runtime, "turn", None) == pending.identity.source.turn
+                used = card_after is not None and (card_after.has_used_this_turn is True
+                                                   or card_after.has_used_this_match is True)
+                if not (same_turn and used):
+                    return False
+                guard.complete_pending()
+                _write(log, "support_card_accepted", cardId=pending.card_id, cardName=pending.card_name,
+                       elementType=pending.card_element_type, turn=pending.identity.source.turn,
+                       consumesTurn=False)
+                return True
             try:
                 participants, cards = provider.read_current_combat_evidence()
             except (OSError, RuntimeError, ValueError):
@@ -7061,6 +7080,17 @@ def run(args: argparse.Namespace, *, shared_runtime: SharedCombatRuntime | None 
                         time.sleep(args.interval)
                         continue
                 elif pending.identity.action is PolicyAction.CAST:
+                    if (
+                        pending.consumes_turn is False
+                        and pass_stage in {"B4", "B5"}
+                        and state is not None
+                        and try_complete_b4_cast(
+                            pending, __import__("types").SimpleNamespace(turn=state.battle.turn_number)
+                        )
+                    ):
+                        # D-C1 support card accepted in the same turn: decide again, the turn continues.
+                        time.sleep(args.interval)
+                        continue
                     if (
                         pass_stage in {"B4", "B5"}
                         and pending.consuming_transition_seen
@@ -10469,9 +10499,14 @@ def run(args: argparse.Namespace, *, shared_runtime: SharedCombatRuntime | None 
                     slot_count = fusion.ui_slot_count
                 else:
                     card = next((value for value in fresh.cards if value.object_address == decision.card_object_address), None)
+                    from pokiguard_v2.card_effects import FAMILIES, known_card
+                    support = bool(
+                        card is not None and decision.consumes_turn is False and not card.is_attack
+                        and (card.element_type or "").upper() in FAMILIES and known_card(card)
+                    )
                     if (
                         card is None
-                        or not card.is_attack
+                        or not (card.is_attack or support)
                         or not card.interactable
                         or card.action_pending
                         or card.has_used_this_turn
