@@ -5,6 +5,11 @@
 chưa chạy B1/B2. Solver/policy/input giữ nguyên.
 [Báo cáo B19](docs/petpuzzle_b19_compatibility_report.md).
 
+## Bản phát hành v1.3.10 — G5 Galaxy Aquar, G17 Galaxy Hollyfrost Fox
+
+Cập nhật trong app từ v1.3.9. Nhận thẻ Galaxy mới của B19 (G5/G17); Suy luận giữ skill khi bàn ít viên
+mục tiêu nhưng luôn bảo đảm còn bắn được, dùng số đuôi/ấn từ server. [Nội dung và kiểm chứng](docs/v1.3.10_release_report.md).
+
 ## Bản phát hành v1.3.9 — B19
 
 Hỗ trợ Pet Puzzle1.7.4.19 với profile builtin được migration thủ công; giữ
