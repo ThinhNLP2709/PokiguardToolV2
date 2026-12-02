@@ -61,5 +61,30 @@ class SupportCardTests(unittest.TestCase):
         self.assertEqual("REFLECT_MANY_BOSS_SWORDS", advice.reason)
 
 
+
+class EngineSupportCardTests(unittest.TestCase):
+    def test_reasoning_tops_up_mana_with_a_card_that_spends_no_turn(self):
+        from dataclasses import replace
+        from pokiguard_v2.basic_policy import BasicPolicyEngine, PolicyAction
+        from pokiguard_v2.pet_configuration import basic_policy_config
+        from tests.test_galaxy import galaxy_config
+        from tests.test_galaxy_burst import board, cap, scattered, state as burst_state
+        from tests.test_phase3c1_pet_skill_policy import attack_card
+        from pokiguard_v2.state import GemType
+        s = burst_state(board((GemType.SHIELD, GemType.HEALTH), scattered([GemType.MANA] * 6)), mana=150, rage=250)
+        mana_card = replace(attack_card(), element_type="MANA", card_id=1, value=101, condition_use=0, count=10,
+                            interactable=True, has_used_this_turn=False, has_used_this_match=False,
+                            action_pending=False, is_placeholder=False, name="Hồi mana")
+        s = replace(s, cards=(mana_card,))
+        engine = BasicPolicyEngine(basic_policy_config(galaxy_config()), galaxy_reasoning=True, support_cards=True)
+        decision = engine.decide(s, pet_skill_capability=cap("GALAXY_AQUAR"))
+        self.assertIs(PolicyAction.CAST, decision.action)
+        self.assertEqual("SUPPORT_CARD_TOP_UP_FOR_SKILL", decision.trace.policy_step)
+        self.assertFalse(decision.consumes_turn); self.assertTrue(decision.requires_state_reread)
+        self.assertEqual(mana_card.object_address, decision.card_object_address)
+        off = BasicPolicyEngine(basic_policy_config(galaxy_config()), galaxy_reasoning=True)
+        self.assertNotEqual("SUPPORT_CARD_TOP_UP_FOR_SKILL", off.decide(s, pet_skill_capability=cap("GALAXY_AQUAR")).trace.policy_step)
+
+
 if __name__ == '__main__':
     unittest.main()

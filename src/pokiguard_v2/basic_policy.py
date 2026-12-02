@@ -891,7 +891,8 @@ class BasicPolicyEngine:
     """Apply the user-specified BASIC rules in their exact priority order."""
 
     def __init__(self, config: PolicyConfig | None = None, *, galaxy_reasoning: bool = False,
-                 g4_reasoning_budget_ms: int = 150, shared_measures: bool = False) -> None:
+                 g4_reasoning_budget_ms: int = 150, shared_measures: bool = False,
+                 support_cards: bool = False) -> None:
         if type(galaxy_reasoning) is not bool:
             raise ValueError("galaxy_reasoning must be bool")
         self.config = config or PolicyConfig()
@@ -899,6 +900,10 @@ class BasicPolicyEngine:
             raise ValueError("G4 setup budget must be 1..250ms")
         if type(shared_measures) is not bool:
             raise ValueError("shared_measures must be bool")
+        if type(support_cards) is not bool:
+            raise ValueError("support_cards must be bool")
+        # D-C1..D-C5 (03/12/2026): Suy luận may use one listed support card per turn (default off).
+        self._support_cards = support_cards and galaxy_reasoning
         self._g4_reasoning = galaxy_reasoning
         self._g4_budget_ms = g4_reasoning_budget_ms
         self._g4_trace = None
@@ -941,6 +946,7 @@ class BasicPolicyEngine:
         card: CardState | None = None,
         skill: PetSkillCapability | None = None,
         blocker: str | None = None,
+        support_card: bool = False,
         candidate_count: int | None = None,
     ) -> PolicyDecision:
         skill_trace = self._skill_trace
@@ -1099,8 +1105,9 @@ class BasicPolicyEngine:
                 PolicyAction.PET_SKILL,
                 PolicyAction.SWAP,
                 PolicyAction.PASS,
-            },
-            requires_state_reread=action is PolicyAction.EVOLVE,
+            } and not support_card,
+            # A support card spends no turn (D-C1): re-read, then the turn continues.
+            requires_state_reread=action is PolicyAction.EVOLVE or support_card,
         )
 
     @staticmethod
@@ -2327,6 +2334,29 @@ class BasicPolicyEngine:
                     f"Current {alias} costs, resources or CardUI actionability are UNKNOWN; no input",
                     failures, no_candidates, blocker=f"GALAXY_{alias}_SKILL_STATE_UNKNOWN")
             import json
+            if self._support_cards:
+                from .card_effects import plan_support_card
+                from .reasoning_effects import card_threat
+                boss_actor = _boss(state)
+                threat = card_threat(dict(mana=getattr(boss_actor, "mana", None),
+                        max_mana=getattr(boss_actor, "max_mana", None), rage=getattr(boss_actor, "power", None),
+                        attack=getattr(boss_actor, "attack", None)),
+                    dict(hp=player.hp if player is not None else None,
+                         shield=player.shield if player is not None else None)) if boss_actor is not None else None
+                advice = plan_support_card(state, state.cards,
+                    missing_mana=0 if galaxy_ready else (missing_mana or 0),
+                    missing_rage=0 if galaxy_ready else (missing_rage or 0),
+                    boss_hit_upper=(threat["damage_if_cast"]["high"] if threat is not None
+                                    and threat["readiness"] != "NOT_READY" else None),
+                    needs_resource_gems=bool(missing_mana or missing_rage),
+                    boss_skill_ready=threat is not None and threat["readiness"] == "READY",
+                    protect_skill_mana=required_mana if galaxy_ready and required_mana else 0)
+                if advice is not None:
+                    return self._decision(
+                        state, PolicyAction.CAST, "SUPPORT_CARD_" + advice.reason,
+                        "Support card plan: " + json.dumps(dict(advice.detail, card=advice.card.name,
+                            element_type=advice.card.element_type, family=advice.family), ensure_ascii=False),
+                        failures, no_candidates, card=advice.card, support_card=True)
             evaluations = (no_candidates if alias in ("G1", "G3") and galaxy_ready else evaluate_all_moves(state.board))
             if not evaluations and not galaxy_ready:
                 return self._decision(
