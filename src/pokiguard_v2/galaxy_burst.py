@@ -67,6 +67,7 @@ class GalaxyBurstPlanner(GalaxyCyclePlanner):
         super().__init__(measure_store)
         self.holds = 0
         self.tail_health = 0
+        self._charging_alias = None
 
     def observe(self, state):
         if self.session != state.battle.session_key:
@@ -121,6 +122,10 @@ class GalaxyBurstPlanner(GalaxyCyclePlanner):
                 tail_support=support, health_toward_next_tail=None if counters is None else counters["gxC"],
                 freeze_ready=tails >= G17_DECLARATION["freeze_at_tails"])
         return facts
+
+    def _move_preference(self, move):
+        """G17 while charging: among equally good moves eat more Health gems to grow tails (user 02/12/2026)."""
+        return -move.total.cells(GemType.HEALTH) if self._charging_alias == "G17" else 0
 
     def _multipliers(self, facts, own, cost):
         """(low, high) declared damage multiplier of one hit for this cast."""
@@ -228,9 +233,13 @@ class GalaxyBurstPlanner(GalaxyCyclePlanner):
                         dict(facts, holds=self.holds, hold_support="NO_TARGET_SPENT_NO_SWORD_CAST_STAYS_AFFORDABLE"))
                 reason = "FIRE_NO_SAFE_HOLD"
             return self._fire(state, boss, facts, reason, required_mana)
-        plan = super().decide(state, evaluations, capability=capability, history=history, can_cast=False,
-            required_mana=required_mana, required_rage=required_rage, missing_mana=missing_mana,
-            missing_rage=missing_rage, protection_ratio=protection_ratio, pass_allowed=pass_allowed)
+        self._charging_alias = alias
+        try:
+            plan = super().decide(state, evaluations, capability=capability, history=history, can_cast=False,
+                required_mana=required_mana, required_rage=required_rage, missing_mana=missing_mana,
+                missing_rage=missing_rage, protection_ratio=protection_ratio, pass_allowed=pass_allowed)
+        finally:
+            self._charging_alias = None
         if plan is None:
             return None
         if plan.action == "swap" and plan.selected is not None and alias == "G17":

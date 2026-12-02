@@ -86,6 +86,10 @@ class GalaxyCyclePlanner:
                 declared_stage_alternatives=tuple(G3_STAGES.values()) if phase is None else None)
         return facts
 
+    def _move_preference(self, move):
+        """Tie-break after equal resource progress and boss reply; G1/G3 have none (0)."""
+        return 0
+
     def decide(self, state, evaluations, *, capability, history, can_cast,
                required_mana, required_rage, missing_mana, missing_rage,
                protection_ratio, pass_allowed):
@@ -152,8 +156,8 @@ class GalaxyCyclePlanner:
             completed, progress, next_deficit = resource_values(move)
             risk = move.sword_risk
             return (-completed, -round(progress, 9), round(next_deficit, 9),
-                risk.opponent_sword_reply_effective_max, risk.opponent_sword_replies,
-                move.unknown_exposure.cells, risk.danger_score, move.move)
+                risk.opponent_sword_reply_effective_max, self._move_preference(move),
+                risk.opponent_sword_replies, move.unknown_exposure.cells, risk.danger_score, move.move)
 
         protecting = (protection_ratio is not None and hp_ratio is not None and hp_ratio <= protection_ratio)
         if protecting:
@@ -184,7 +188,7 @@ class GalaxyCyclePlanner:
         if safe:
             chosen = min(safe, key=lambda m: (
                 -m.total.effective(GemType.HEALTH) * (1-hp_ratio if hp_ratio is not None else 1),
-                -m.total.effective(GemType.SHIELD),
+                self._move_preference(m), -m.total.effective(GemType.SHIELD),
                 -m.total.effective(GemType.DRAIN) if boss is not None and boss.mana else 0, rank(m)))
             return result("swap", "SUPPORT_CYCLE", chosen)
         chosen = min(eligible, key=lambda m: (m.sword_risk.opponent_sword_reply_effective_max,

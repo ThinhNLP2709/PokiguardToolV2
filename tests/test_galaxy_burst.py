@@ -154,5 +154,30 @@ class ServerCounterTests(unittest.TestCase):
         self.assertEqual(("SERVER_MATCH_TURN_END_GXA", 1, True), (f["seal_support"], f["armor_turns_left"], f["armor_up"]))
 
 
+
+class TailPreferenceTests(unittest.TestCase):
+    def test_g17_charging_prefers_health_and_g1_g3_rank_is_unchanged(self):
+        from types import SimpleNamespace
+        from pokiguard_v2.galaxy_burst import GalaxyBurstPlanner
+        from pokiguard_v2.galaxy_cycle import GalaxyCyclePlanner
+        move = SimpleNamespace(total=SimpleNamespace(cells=lambda gem: 4 if gem is GemType.HEALTH else 0))
+        burst = GalaxyBurstPlanner()
+        self.assertEqual(0, burst._move_preference(move))  # outside G17 charging
+        burst._charging_alias = "G17"
+        self.assertEqual(-4, burst._move_preference(move))
+        burst._charging_alias = "G5"
+        self.assertEqual(0, burst._move_preference(move))
+        self.assertEqual(0, GalaxyCyclePlanner()._move_preference(move))
+
+    def test_g17_support_moves_eat_health_before_shield_at_full_hp(self):
+        s = state(board((GemType.SHIELD, GemType.RAGE), (), ((3, 0, GemType.HEALTH), (3, 1, GemType.HEALTH),
+                  (2, 2, GemType.HEALTH))), mana=0, rage=0)
+        result = ReasoningBurstTests.decide(self, policy(), s, "GALAXY_FROSTFOX")
+        self.assertIs(PolicyAction.SWAP, result.action)
+        (chosen,) = [m for m in evaluate_all_moves(s.board) if m.move == result.move]
+        best = max(m.total.cells(GemType.HEALTH) for m in evaluate_all_moves(s.board) if m.sword_effective == 0)
+        self.assertEqual(best, chosen.total.cells(GemType.HEALTH))
+
+
 if __name__ == '__main__':
     unittest.main()
