@@ -31,6 +31,10 @@ REVERSE = ROOT / 'reverse/reverse_1.7.4-b19'
 # B19 script.json ScriptMetadata (TypeInfo slots) and dump.cs field offsets.
 CARD_LIB_ENTRY_TYPE_INFO_RVA = 0x43F6208
 CARD_DATA_TYPE_INFO_RVA = 0x4435BF0
+# The DTO slot can stay an encoded metadata usage while the view's own slot is live (seen 03/12/2026):
+# then walk CardLibView._cards (List<CardLibEntryDTO> at +0x78; List._items +0x10, _size +0x18).
+CARD_LIB_VIEW_TYPE_INFO_RVA = 0x445EC30
+VIEW_CARDS_OFFSET, LIST_ITEMS_OFFSET, LIST_SIZE_OFFSET, ARRAY_DATA_OFFSET = 0x78, 0x10, 0x18, 0x20
 LIB_FIELDS = dict(refId=(0x10, 'i64'), kind=(0x18, 'str'), name=(0x20, 'str'), description=(0x28, 'str'),
     elementTypeCard=(0x30, 'str'), value=(0x38, 'i32'), conditionUse=(0x40, 'i64'), mana=(0x48, 'i32'),
     power=(0x4C, 'i32'), dame=(0x50, 'i32'), artKey=(0x58, 'str'))
@@ -95,6 +99,23 @@ def identity(record, kind):
     return ('card', record.get('cardId'), record.get('elementTypeCard'), record.get('name'), record.get('level'))
 
 
+def view_entries(memory, view_addresses, max_entries=5000):
+    """Entry object addresses held by CardLibView._cards of each candidate view (validated reads only)."""
+    found = []
+    for view in view_addresses:
+        try:
+            lst = struct.unpack('<Q', memory.read(view + VIEW_CARDS_OFFSET, 8))[0]
+            items = struct.unpack('<Q', memory.read(lst + LIST_ITEMS_OFFSET, 8))[0]
+            size = struct.unpack('<i', memory.read(lst + LIST_SIZE_OFFSET, 4))[0]
+            if not 0 < size <= max_entries:
+                continue
+            raw = memory.read(items + ARRAY_DATA_OFFSET, 8 * size)
+            found.extend(v for v in struct.unpack(f'<{size}Q', raw) if v)
+        except Exception:
+            continue
+    return found
+
+
 def write_catalog(out, catalog):
     entries = sorted(catalog.values(), key=lambda e: (e['source'], str(e.get('elementTypeCard')), str(e.get('name'))))
     (out / 'card_catalog.json').write_text(json.dumps(entries, ensure_ascii=False, indent=2), encoding='utf-8')
@@ -136,7 +157,8 @@ def main():
             # A slot still holds an encoded metadata usage until the game first uses the class
             # (the Library screen for CardLibEntryDTO); only a readable pointer is a class.
             found = {}
-            for kind, rva in (('library', CARD_LIB_ENTRY_TYPE_INFO_RVA), ('card', CARD_DATA_TYPE_INFO_RVA)):
+            for kind, rva in (('library', CARD_LIB_ENTRY_TYPE_INFO_RVA), ('card', CARD_DATA_TYPE_INFO_RVA),
+                              ('view', CARD_LIB_VIEW_TYPE_INFO_RVA)):
                 value = struct.unpack('<Q', target.memory.read(target.game_assembly.base + rva, 8))[0]
                 found[kind] = value if is_canonical_user_pointer(value) and target.memory.is_readable(value, 8) else 0
             return found
@@ -155,8 +177,12 @@ def main():
                 regions = bounded_private_writable_regions(target.memory.iter_readable_regions(),
                     max_region_size=args.max_region_mib * 1024 * 1024)
                 scan = scan_aligned_qwords(target.memory, regions, needles)
+                matches = {k: v for k, v in scan.matches.items() if k != 'view'}
+                if 'view' in scan.matches:
+                    entries = view_entries(target.memory, scan.matches['view'])
+                    matches['library'] = tuple(sorted(set(matches.get('library', ())) | set(entries)))
                 fresh = 0
-                for kind, hits in scan.matches.items():
+                for kind, hits in matches.items():
                     fields = LIB_FIELDS if kind == 'library' else CARD_FIELDS
                     for address in hits:
                         try:
@@ -176,6 +202,7 @@ def main():
                     log.flush()
                     write_catalog(out, catalog)
                 counts = {k: sum(1 for e in catalog.values() if e['source'] == k) for k in ('library', 'card')}
+                counts['views'] = len(scan.matches.get('view', ()))
                 print(f'{datetime.now():%H:%M:%S} scan {time.monotonic() - tick:.1f}s new {fresh} total {counts}',
                       flush=True)
                 time.sleep(max(0.0, args.interval - (time.monotonic() - tick)))
