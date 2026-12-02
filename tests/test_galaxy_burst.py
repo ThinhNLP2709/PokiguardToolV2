@@ -127,5 +127,32 @@ class ReasoningBurstTests(unittest.TestCase):
         self.assertIsNot(PolicyAction.PET_SKILL, result.action)
 
 
+
+class ServerCounterTests(unittest.TestCase):
+    def turn_end(self, s, a, b, c, seq=40):
+        from pokiguard_v2.server_event_evidence import project_server_event
+        envelope = dict(type='MATCH_TURN_END', matchId=s.battle.match_id, matchPayload=dict(srvSeq=seq, turnNumber=20,
+            playersStateDelta={s.battle.local_username: dict(gxA=a, gxB=b, gxC=c, hp=1)}))
+        project_server_event(envelope, expected_match_id=s.battle.match_id, raw_sha256='a' * 64)
+
+    def test_g17_uses_the_server_tail_count_for_the_freeze(self):
+        s = state(board((GemType.SHIELD, GemType.RAGE), scattered([GemType.HEALTH, GemType.DRAIN])))
+        s = replace(s, battle=replace(s.battle, local_username='Hoang Thien De'))
+        self.turn_end(s, 9, 0, 4)
+        result = ReasoningBurstTests.decide(self, policy(), s, "GALAXY_FROSTFOX")
+        self.assertEqual("GALAXY_G17_FIRE_FREEZE", result.trace.policy_step)
+        self.assertEqual("SERVER_MATCH_TURN_END_GXA", facts(result)["tail_support"])
+        self.assertEqual(4, facts(result)["health_toward_next_tail"])
+
+    def test_g5_reads_seals_and_armor_from_the_server(self):
+        s = state(board((GemType.SHIELD, GemType.HEALTH), scattered([GemType.MANA] * 2 + [GemType.DRAIN])))
+        s = replace(s, battle=replace(s.battle, local_username='Hoang Thien De 2'))
+        self.turn_end(s, 2, 1, 1, seq=41)
+        result = ReasoningBurstTests.decide(self, policy(), s)
+        self.assertEqual("GALAXY_G5_FIRE_SEAL_BURST", result.trace.policy_step)
+        f = facts(result)
+        self.assertEqual(("SERVER_MATCH_TURN_END_GXA", 1, True), (f["seal_support"], f["armor_turns_left"], f["armor_up"]))
+
+
 if __name__ == '__main__':
     unittest.main()

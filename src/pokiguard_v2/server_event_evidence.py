@@ -84,11 +84,53 @@ def _capture(evidence, reason):
     return CombatOutcomeCapture('CAPTURED', reason, payload_json=raw)
 
 
+# Latest per-player GalaxyNew counters (gxA/gxB/gxC) from MATCH_TURN_END, keyed by match and
+# hashed account name. Live 02/12/2026: G17 gxA = tails, gxC = Health gems toward the next tail;
+# G5 gxA = seals, gxB = own turns until the next armor, gxC = armor up. Read-only evidence.
+_COUNTERS = {}
+_COUNTERS_LOCK = __import__('threading').Lock()
+
+
+def account_tag(name):
+    return 'sha256:' + hashlib.sha256(str(name).encode('utf-8')).hexdigest()[:16]
+
+
+def _record_counters(envelope, match_id):
+    body = envelope.get('matchPayload')
+    players = body.get('playersStateDelta') if type(body) is dict else None
+    sequence = _sequence(envelope)
+    if type(players) is not dict or type(sequence) is not int:
+        return
+    with _COUNTERS_LOCK:
+        if len(_COUNTERS) > 64:
+            _COUNTERS.clear()
+        for name, state in players.items():
+            if type(state) is dict and all(type(state.get(k)) is int for k in ('gxA', 'gxB', 'gxC')):
+                key = (match_id, account_tag(name))
+                if key not in _COUNTERS or _COUNTERS[key]['server_sequence'] <= sequence:
+                    _COUNTERS[key] = dict(server_sequence=sequence, gxA=state['gxA'], gxB=state['gxB'], gxC=state['gxC'],
+                                          turn=body.get('turnNumber') if type(body.get('turnNumber')) is int else None)
+
+
+def player_counters(match_id, username):
+    """Latest server counters for this match and player, or None (never a default zero)."""
+    if type(match_id) is not str or not username:
+        return None
+    with _COUNTERS_LOCK:
+        value = _COUNTERS.get((match_id, account_tag(username)))
+        return dict(value) if value is not None else None
+
+
 def project_server_event(envelope, *, expected_match_id, raw_sha256):
     """Structure of one already-read server event, or None when it is not ours."""
     if (type(envelope) is not dict or envelope.get('type') not in SERVER_EVENT_TYPES
             or envelope.get('matchId') != expected_match_id or type(raw_sha256) is not str):
         return None
+    if envelope['type'] == 'MATCH_TURN_END':
+        try:
+            _record_counters(envelope, expected_match_id)
+        except Exception:
+            pass  # Evidence only: a malformed counter never blocks the projection.
     body = envelope.get('matchPayload')
     if type(body) is not dict:
         body = {key: value for key, value in envelope.items() if key not in ('matchId', 'type')}

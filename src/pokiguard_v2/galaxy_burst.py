@@ -94,16 +94,31 @@ class GalaxyBurstPlanner(GalaxyCyclePlanner):
             target_counts=counts, target_hits=hits, board_supply=supply, observed_tool_successes=casts,
             holds=self.holds, hold_limit=HOLD_LIMIT, damage_per_hit="UNKNOWN_UNLESS_MEASURED",
             model_support="USER_CARD_TEXT_20261201", doubled_fourth=None, declared_stage=None, next_phase=None)
+        from .server_event_evidence import player_counters
+        # Server MATCH_TURN_END counters of this player (same dispatcher JSON, no extra read).
+        counters = player_counters(state.battle.match_id, state.battle.local_username)
+        facts["server_counters"] = counters
         if profile.alias == "G5":
             fullness = (own.mana / own.max_mana if type(own.mana) is int and type(own.max_mana) is int
                         and own.max_mana > 0 else None)
-            facts.update(declaration=G5_DECLARATION, mana_fullness=fullness,
-                seals_before_cast=None if casts is None else casts % G5_DECLARATION["seal_burst_at"],
-                seal_support="TOOL_SUCCESS_COUNT_THIS_MATCH" if casts is not None else "UNKNOWN")
+            if counters is not None:
+                seals, seal_support = counters["gxA"] % G5_DECLARATION["seal_burst_at"], "SERVER_MATCH_TURN_END_GXA"
+            elif casts is not None:
+                seals, seal_support = casts % G5_DECLARATION["seal_burst_at"], "TOOL_SUCCESS_COUNT_THIS_MATCH"
+            else:
+                seals, seal_support = None, "UNKNOWN"
+            facts.update(declaration=G5_DECLARATION, mana_fullness=fullness, seals_before_cast=seals,
+                seal_support=seal_support,
+                armor_turns_left=None if counters is None else counters["gxB"],
+                armor_up=None if counters is None else counters["gxC"] > 0)
         else:
-            tails = min(G17_DECLARATION["max_tails"], self.tail_health // G17_DECLARATION["health_gems_per_tail"])
+            if counters is not None:
+                tails, support = min(G17_DECLARATION["max_tails"], counters["gxA"]), "SERVER_MATCH_TURN_END_GXA"
+            else:
+                tails = min(G17_DECLARATION["max_tails"], self.tail_health // G17_DECLARATION["health_gems_per_tail"])
+                support = "TOOL_ESTIMATE_FROM_SENT_SWAPS_KNOWN_CELLS"
             facts.update(declaration=G17_DECLARATION, tails_estimate=tails, tail_health_cells=self.tail_health,
-                tail_support="TOOL_ESTIMATE_FROM_SENT_SWAPS_KNOWN_CELLS",
+                tail_support=support, health_toward_next_tail=None if counters is None else counters["gxC"],
                 freeze_ready=tails >= G17_DECLARATION["freeze_at_tails"])
         return facts
 
@@ -118,6 +133,8 @@ class GalaxyBurstPlanner(GalaxyCyclePlanner):
             return low, high
         tails = facts["tails_estimate"]
         step = G17_DECLARATION["damage_per_tail"]
+        if facts.get("tail_support") == "SERVER_MATCH_TURN_END_GXA":
+            return 1 + step * tails, 1 + step * tails  # exact server tail count
         return 1 + step * max(0, tails - 1), 1 + step * min(G17_DECLARATION["max_tails"], tails + 1)
 
     def _measured_kill(self, facts, own, boss, cost):
