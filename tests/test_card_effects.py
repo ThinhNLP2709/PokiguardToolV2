@@ -30,6 +30,12 @@ class SupportCardTests(unittest.TestCase):
         self.assertEqual([], usable_support_cards([MANA, used], mana=0))
         self.assertEqual([], usable_support_cards([card("HEAL_CELL", 17, 50, has_used_this_match=True)], mana=0))
 
+    def test_the_engine_card_state_shape_is_accepted(self):
+        engine_card = SimpleNamespace(element_type="MANA", card_id=1, value=101, condition_use=None, count=None,
+            interactable=True, is_placeholder=False, action_pending=False, has_used_this_turn=False,
+            has_used_this_match=False)
+        self.assertEqual([engine_card], usable_support_cards([engine_card], mana=0))
+
     def test_top_up_mana_or_rage_so_the_skill_fires_this_turn(self):
         advice = plan_support_card(state(), [MANA, RAGE], missing_mana=80)
         self.assertEqual(("MANA", "TOP_UP_FOR_SKILL"), (advice.family, advice.reason))

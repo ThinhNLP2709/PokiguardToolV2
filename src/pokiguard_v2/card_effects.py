@@ -68,12 +68,15 @@ def usable_support_cards(cards, *, mana):
         element = (getattr(card, "element_type", "") or "").upper()
         if element not in FAMILIES or element in EXCLUDED or not known_card(card):
             continue
+        # CombatCardState says ui_interactable, the engine CardState says interactable; count None = not limited.
+        clickable = getattr(card, "ui_interactable", getattr(card, "interactable", False))
+        count = getattr(card, "count", None)
         if (getattr(card, "is_placeholder", False) or getattr(card, "action_pending", False)
-                or getattr(card, "ui_interactable", False) is not True or getattr(card, "count", 1) <= 0):
+                or clickable is not True or (type(count) is int and count <= 0)):
             continue
         if element in ("HEAL_CELL", "DEATH_WARD") and getattr(card, "has_used_this_match", False):
             continue
-        cost = getattr(card, "condition_use", 0) or 0
+        cost = getattr(card, "condition_use", None) or 0
         if type(mana) is not int or mana < cost:
             continue
         out.append(card)
