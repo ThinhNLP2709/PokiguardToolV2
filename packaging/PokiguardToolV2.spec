@@ -13,6 +13,8 @@ datas = [
     (str(SRC / "pokiguard_v2/resources/update_config.json"), "pokiguard_v2/resources"),
     (str(SRC / "pokiguard_v2/resources/compatibility_b19.json"), "pokiguard_v2/resources"),
     (str(SRC / "pokiguard_v2/resources/compatibility_catalog.json"), "pokiguard_v2/resources"),
+    # D-C5 card allowlist: the B19 card library the game loads.
+    (str(SRC / "pokiguard_v2/resources/card_library_b19.json"), "pokiguard_v2/resources"),
     (
         str(SRC / "pokiguard_v2" / "resources" / "reset_capabilities.json"),
         "pokiguard_v2/resources",
@@ -68,6 +70,7 @@ a = Analysis(
         "pokiguard_v2.reasoning_model",
         "pokiguard_v2.reasoning_refill",
         "pokiguard_v2.server_event_evidence",
+        "pokiguard_v2.card_effects",
         "pokiguard_v2.packaged_verification",
         "tools.boss_entry",
         "tools.technical_recovery",
