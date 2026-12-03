@@ -190,5 +190,15 @@ class FirstSkillManaTests(unittest.TestCase):
         self.assertGreater(chosen.total.cells(GemType.MANA), 0)
 
 
+
+class BossResourceLineTests(unittest.TestCase):
+    def test_the_line_scan_covers_mana_as_well_as_drain(self):
+        from pokiguard_v2.galaxy_burst import drain_reply_possible
+        mana = board((GemType.SHIELD, GemType.HEALTH), (), ((5, 0, GemType.MANA), (5, 1, GemType.MANA),
+                                                          (5, 3, GemType.MANA)))
+        self.assertTrue(drain_reply_possible(mana.cells, GemType.MANA))
+        self.assertFalse(drain_reply_possible(mana.cells, GemType.DRAIN))
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -31,19 +31,19 @@ MEASURED_KILL_SAMPLES = 2
 SWORD_FULL_POWER_RAGE = 100
 
 
-def drain_reply_possible(grid):
-    """True when one adjacent swap on the known cells lines up 3+ Drain gems (refill stays unknown)."""
+def drain_reply_possible(grid, gem=GemType.DRAIN):
+    """True when one adjacent swap on the known cells lines up 3+ gems of `gem` (refill stays unknown)."""
     gems = [[cell.gem for cell in row] for row in grid]
     size = len(gems)
 
     def lined(g, r, c):
-        if g[r][c] is not GemType.DRAIN:
+        if g[r][c] is not gem:
             return False
         for dr, dc in ((0, 1), (1, 0)):
             count = 1
             for sign in (-1, 1):
                 rr, cc = r + sign * dr, c + sign * dc
-                while 0 <= rr < size and 0 <= cc < size and g[rr][cc] is GemType.DRAIN:
+                while 0 <= rr < size and 0 <= cc < size and g[rr][cc] is gem:
                     count += 1; rr += sign * dr; cc += sign * dc
             if count >= 3:
                 return True

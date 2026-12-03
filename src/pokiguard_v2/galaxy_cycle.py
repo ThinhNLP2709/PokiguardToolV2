@@ -173,10 +173,21 @@ class GalaxyCyclePlanner:
                 max(0, required_rage-next_rage)/required_rage if required_rage else 0)
             return completed, progress, next_deficit
 
+        boss_lines = {}
+
+        def boss_resource_line(move):
+            # User 04/12/2026: never leave the boss a known Mana line (its skill comes first) or a
+            # Drain line (it steals our Rage/Mana). Known cells only; refill stays unknown.
+            if move.move not in boss_lines:
+                from .galaxy_burst import drain_reply_possible
+                boss_lines[move.move] = int(drain_reply_possible(move.result, GemType.DRAIN)
+                                            or drain_reply_possible(move.result, GemType.MANA))
+            return boss_lines[move.move]
+
         def rank(move):
             completed, progress, next_deficit = resource_values(move)
             risk = move.sword_risk
-            return (-completed, -round(progress, 9), round(next_deficit, 9),
+            return (-completed, boss_resource_line(move), -round(progress, 9), round(next_deficit, 9),
                 risk.opponent_sword_reply_effective_max, self._move_preference(move),
                 risk.opponent_sword_replies, move.unknown_exposure.cells, risk.danger_score, move.move)
 

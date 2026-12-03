@@ -2350,9 +2350,9 @@ class BasicPolicyEngine:
                                     and threat["readiness"] != "NOT_READY" else None),
                     needs_resource_gems=bool(missing_mana or missing_rage),
                     boss_skill_ready=threat is not None and threat["readiness"] == "READY",
-                    # Live 04/12 (G1 vs Voltlynx): Phản Dame every boss-ready turn spent ~1,600 Mana
-                    # in one match and starved the skill; keep the skill's Mana cost unless survival.
-                    protect_skill_mana=required_mana or 0)
+                    # User 04/12/2026: Phản Dame only spends Mana; when Rage is what the skill lacks it
+                    # is not the bottleneck, so Mana is reserved only once Rage is ready.
+                    protect_skill_mana=(required_mana or 0) if not missing_rage else 0)
                 if advice is not None:
                     return self._decision(
                         state, PolicyAction.CAST, "SUPPORT_CARD_" + advice.reason,
