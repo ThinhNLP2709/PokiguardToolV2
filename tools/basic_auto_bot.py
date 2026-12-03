@@ -10581,6 +10581,28 @@ def run(args: argparse.Namespace, *, shared_runtime: SharedCombatRuntime | None 
                     slot_index=slot_index,
                     slot_count=slot_count,
                 )
+                native_support_point = None
+                if control is GameplayControl.SUPPORT_CARD and locator.found:
+                    # User 04/12/2026: click the support card at its real centre (the strip shrinks
+                    # with more cards), like the pet skill: exact native RectTransform + visual proof;
+                    # the executor adds the same coordinate randomization.
+                    try:
+                        from pokiguard_v2.native_card_ui import NativeCardUiReader
+                        from pokiguard_v2.gameplay_ui import locate_native_pet_skill_control
+                        from pokiguard_v2.il2cpp_external import CARD_UI_TYPE_INFO_RVA
+                        card_class = target.resolver.resolve_type_info_class(CARD_UI_TYPE_INFO_RVA)
+                        hand = NativeCardUiReader(target.memory, target.game_assembly.base).read_hand(
+                            fresh.battle.session_key.board_instance, card_class)
+                        entry = hand.entry_for_card(card.object_address)
+                        native = (locate_native_pet_skill_control(capture.rgb, capture.width, capture.height,
+                                  entry.viewport_rect, root_aspect=entry.root_aspect)
+                                  if entry is not None and entry.viewport_rect is not None else None)
+                        if native is not None and native.found and native.normalized_point is not None:
+                            native_support_point = native.normalized_point
+                            locator = replace(locator, normalized_point=native.normalized_point,
+                                              reason="native_card_rect_center")
+                    except Exception as exc:  # keep the validated strip point
+                        _write(log, "support_card_native_point_unavailable", error=type(exc).__name__)
                 if not locator.found or locator.normalized_point is None:
                     _cancel_unsent(guard, identity)
                     if fresh_optional_turn_key is not None:
@@ -10784,8 +10806,8 @@ def run(args: argparse.Namespace, *, shared_runtime: SharedCombatRuntime | None 
                     )
                     accepted = bool(
                         final_locator.found
-                        and final_locator.normalized_point
-                        == locator.normalized_point
+                        and (native_support_point is not None
+                             or final_locator.normalized_point == locator.normalized_point)
                     )
                     if not accepted:
                         card_preflight_failure = "UI_CONTROL_CHANGED"
