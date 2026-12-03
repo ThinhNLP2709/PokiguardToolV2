@@ -5268,13 +5268,23 @@ class MemoryBoardStateProvider(BoardStateProvider):
                         f"post_fusion_native_card_ui_unavailable:{self._native_card_reason}",
                     )
                 else:
+                    # A main-pet skill card (e.g. Galaxy Aquar without Fusion) is rendered
+                    # in the strip but is not a selected card; like Fusion it takes the
+                    # leftmost tile, so the selected cards keep their order after it.
+                    main_skill = tuple(
+                        card.card_data for card in card_candidates
+                        if card.element_type.upper() in PET_SKILL_ELEMENT_TYPES
+                        and card.card_data not in selected_card_data
+                    )
+                    main_skill_tile = not fusion_expected and len(main_skill) == 1
                     card_layout = resolve_runtime_card_strip(
                         selected_card_data_addresses=selected_card_data,
                         rendered_card_data_addresses=tuple(
                             card.card_data for card in card_candidates
+                            if not (main_skill_tile and card.card_data in main_skill)
                         ),
                         cards_in_hand_count=len(cards_in_hand),
-                        fusion_expected=fusion_expected,
+                        fusion_expected=fusion_expected or main_skill_tile,
                         fusion_skill_card_data_address=(
                             current_pet_skill_data
                             if pet_skill_ui_discovery_expected and fusion_expected

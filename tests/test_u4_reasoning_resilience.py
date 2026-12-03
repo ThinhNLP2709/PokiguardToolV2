@@ -121,7 +121,8 @@ class PerPetFallbackTests(Workspace):
     def test_a_faulted_common_session_keeps_galaxy_and_g4_per_pet_tactics(self):
         expected = {PlayStyle.GALAXY_SHADOW_SWORD: ({'galaxy_reasoning': True, 'g4_reasoning_budget_ms': 250},
                         'UI_REASONING_G4_PER_PET_FALLBACK'),
-                    PlayStyle.GALAXY: ({'galaxy_reasoning': True}, 'UI_REASONING_GALAXY_PER_PET_FALLBACK'),
+                    PlayStyle.GALAXY: ({'galaxy_reasoning': True, 'support_cards': True},
+                                       'UI_REASONING_GALAXY_PER_PET_FALLBACK'),
                     PlayStyle.DEMON_AEGIS_FARM: ({}, None)}
         for style, (options, reason) in expected.items():
             with self.subTest(style=style):
