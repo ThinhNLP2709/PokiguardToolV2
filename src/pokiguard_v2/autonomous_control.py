@@ -333,9 +333,13 @@ class PendingAutonomousAction:
     mandatory_after_idle_2: bool = False
     response_deadline: float | None = None
     response_wait_extensions: int = 0
+    # D-C1 support card: a CAST that spends no turn.
+    support_card: bool = False
 
     @property
     def consumes_turn(self) -> bool:
+        if self.support_card:
+            return False
         return self.identity.action in {
             PolicyAction.SWAP,
             PolicyAction.CAST,

@@ -1419,6 +1419,9 @@ def _attack_cost_evidence(card: CardState) -> tuple[int, str]:
         return card.mana_cost, "CardData.manaCost"
     if card.condition_use is not None and card.condition_use > 0:
         return int(card.condition_use), "CardData.conditionUse"
+    if not card.is_attack:
+        # Support cards (Mana/Rage/heal) may cost no Mana at all.
+        return 0, "CardData.supportCardNoManaCost"
     raise ValueError("attack card actual mana cost is UNKNOWN")
 
 
@@ -10604,7 +10607,8 @@ def run(args: argparse.Namespace, *, shared_runtime: SharedCombatRuntime | None 
                     if card is None:  # pragma: no cover - narrowed above
                         raise AssertionError("validated Attack card disappeared")
                     turn_key = (fresh.battle.session_key, int(fresh.battle.turn_number))
-                    if not consuming_turns.reserve(*turn_key):
+                    # A support card spends no turn (D-C1): the skill/swap after it keeps the turn.
+                    if not support and not consuming_turns.reserve(*turn_key):
                         counters.wrong_turn_actions_blocked += 1
                         _cancel_unsent(guard, identity)
                         guard.pause(automatic=True)
@@ -10649,6 +10653,7 @@ def run(args: argparse.Namespace, *, shared_runtime: SharedCombatRuntime | None 
                     pending_action.card_has_used_this_turn_before = (
                         card.has_used_this_turn
                     )
+                    pending_action.support_card = support
                 if hotkeys.emergency_stop_requested() or _farm_emergency_requested(
                     shared_runtime
                 ):
