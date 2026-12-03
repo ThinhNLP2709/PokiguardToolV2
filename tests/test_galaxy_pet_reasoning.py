@@ -254,7 +254,8 @@ class GalaxyControllerTests(unittest.TestCase):
         mana, rage = candidate(bases[0], mana=3), candidate(bases[1], rage=3)
         with tempfile.TemporaryDirectory() as folder, patch.object(bot, "run", side_effect=enabled), \
              patch.object(bot, "_current_pet_skill_capability", side_effect=current), \
-             patch("pokiguard_v2.basic_policy.evaluate_all_moves", return_value=(mana, rage)):
+             patch("pokiguard_v2.basic_policy.evaluate_all_moves", return_value=(mana, rage)),              patch("pokiguard_v2.galaxy_cycle.GalaxyCyclePlanner._mana_first", return_value=False):
+            # The phase-bottleneck reread is tested on its own; the first-skill Mana rule is separate.
             _, _, rows = controller_trace(Path(folder) / "combat.jsonl", profile="galaxy",
                 initial_combat=s, gameplay_config=galaxy_config())
         self.assertTrue(any(r["event"] == "action_result" and r.get("reason") == "POLICY_CHANGED_ON_FRESH_REREAD"

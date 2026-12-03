@@ -4168,8 +4168,11 @@ def run(args: argparse.Namespace, *, shared_runtime: SharedCombatRuntime | None 
                 card_after = next((card for card in support_cards_after
                                    if card.object_address == pending.card_object_address), None)
                 same_turn = getattr(runtime, "turn", None) == pending.identity.source.turn
-                used = card_after is not None and (card_after.has_used_this_turn is True
-                                                   or card_after.has_used_this_match is True)
+                # Live 03/12: the card flags may not flip; the server card response or a
+                # new last-used turn also proves the click (never a guess).
+                used = bool(pending.response_success is True or card_after is not None and (
+                    card_after.has_used_this_turn is True or card_after.has_used_this_match is True
+                    or card_after.last_turn_used != pending.card_last_turn_used))
                 if not (same_turn and used):
                     return False
                 guard.complete_pending()

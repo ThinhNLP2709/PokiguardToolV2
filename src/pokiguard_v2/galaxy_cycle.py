@@ -86,6 +86,14 @@ class GalaxyCyclePlanner:
                 declared_stage_alternatives=tuple(G3_STAGES.values()) if phase is None else None)
         return facts
 
+    @staticmethod
+    def _mana_first(state, history, *, can_cast, missing_mana, hp_ratio, protection_ratio):
+        """Before the first verified skill of this match, charge Mana first (user 03/12/2026)."""
+        first_skill_pending = bool(history is not None and getattr(history, "successful_pet_skills", None) == 0
+                                   and getattr(history, "session_key", None) == state.battle.session_key)
+        return bool(first_skill_pending and not can_cast and (missing_mana or 0) > 0
+                    and (hp_ratio is None or protection_ratio is None or hp_ratio >= protection_ratio))
+
     def _move_preference(self, move):
         """Tie-break after equal resource progress and boss reply; G1/G3 have none (0)."""
         return 0
@@ -100,6 +108,19 @@ class GalaxyCyclePlanner:
         own = state.player
         hp_ratio = own.hp / own.max_hp if own.hp is not None and own.max_hp and own.max_hp > 0 else None
         boss = next((actor for actor in state.opponents if actor.is_boss), None)
+        if self._mana_first(state, history, can_cast=can_cast, missing_mana=missing_mana,
+                            hp_ratio=hp_ratio, protection_ratio=protection_ratio):
+            # User 03/12/2026 (every Galaxy route): the first skill decides the early game, so until it
+            # has fired (verified tool history of this match) contest
+            # Mana first; when the boss holds Mana and the board offers little Mana, take it back with
+            # Drain. Rage only after Mana. Low HP keeps the full move list for protection.
+            board_mana = sum(1 for row in state.board.cells for cell in row if cell.gem is GemType.MANA)
+            drain = [m for m in evaluations if boss is not None and (boss.mana or 0) > 0
+                     and m.total.cells(GemType.DRAIN) > 0]
+            mana = [m for m in evaluations if m.total.cells(GemType.MANA) > 0]
+            pick = drain if drain and board_mana < 5 else (mana or drain)
+            if pick:
+                evaluations = tuple(pick)
         measured_damage = self.measure.value()
         facts.update(hp_ratio=hp_ratio, mana=own.mana, rage=own.power,
             boss_skill_threat=state_boss_threat(state),

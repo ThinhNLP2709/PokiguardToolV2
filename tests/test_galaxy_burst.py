@@ -179,5 +179,16 @@ class TailPreferenceTests(unittest.TestCase):
         self.assertEqual(best, chosen.total.cells(GemType.HEALTH))
 
 
+
+class FirstSkillManaTests(unittest.TestCase):
+    def test_before_the_first_skill_mana_or_drain_comes_before_rage(self):
+        lines = ((3, 0, GemType.MANA), (3, 1, GemType.MANA), (4, 2, GemType.MANA),
+                 (6, 0, GemType.RAGE), (6, 1, GemType.RAGE), (7, 2, GemType.RAGE))
+        s = state(board((GemType.SHIELD, GemType.HEALTH), (), lines), mana=50, rage=50)
+        result = ReasoningBurstTests.decide(self, policy(), s)
+        (chosen,) = [m for m in evaluate_all_moves(s.board) if m.move == result.move]
+        self.assertGreater(chosen.total.cells(GemType.MANA), 0)
+
+
 if __name__ == '__main__':
     unittest.main()
