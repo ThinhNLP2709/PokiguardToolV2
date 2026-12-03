@@ -4,6 +4,7 @@ import json
 from dataclasses import replace
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 
 from pokiguard_v2.board_simulator import evaluate_all_moves
 from pokiguard_v2.galaxy_cycle import GalaxyCyclePlanner
@@ -35,6 +36,8 @@ def at_turn(state, turn):
     return replace(state, battle=replace(state.battle, turn_number=turn))
 
 
+# Kill tactics after the boss evolution; the Chinh Phục evolution rule is tested on its own.
+@patch("pokiguard_v2.galaxy_glank.CONQUEST_EVOLUTION_REQUIRED", False)
 class G2MeasuredKillshotTests(unittest.TestCase):
     def test_cast_hp_drop_is_measured_and_enables_a_certified_killshot(self):
         planner = GlankPlanner()
@@ -164,6 +167,8 @@ class G2CappedRageSwordTests(unittest.TestCase):
         self.assertEqual(denied.step, "GALAXY_G2_WAIT_RAGE_PRESERVE")
 
 
+# Kill tactics after the boss evolution; the Chinh Phục evolution rule is tested on its own.
+@patch("pokiguard_v2.galaxy_glank.CONQUEST_EVOLUTION_REQUIRED", False)
 class CastMeasureTests(unittest.TestCase):
     def setUp(self):
         CastMeasure._SHARED.clear()
@@ -234,6 +239,21 @@ class CastMeasureTests(unittest.TestCase):
         measure.observe(late, late.opponents[0])
         self.assertIsNone(measure.pending)
         self.assertEqual(measure.samples, [])
+
+
+
+class ConquestEvolutionTests(unittest.TestCase):
+    def test_no_measured_killshot_before_the_boss_evolution_is_observed(self):
+        planner = GlankPlanner()
+        planner.measure.samples = [40_000]
+        state = with_boss(at_turn(t13_state(), 7), hp=1)
+        decision = planner.decide(state, (), can_cast=True, missing_mana=0, missing_rage=0,
+                                  protection_ratio=None, pass_allowed=True)
+        self.assertNotEqual(decision.step, "GALAXY_G2_FIRE_MEASURED_KILLSHOT")
+        planner.measure.evolved = True
+        decision = planner.decide(at_turn(state, 8), (), can_cast=True, missing_mana=0, missing_rage=0,
+                                  protection_ratio=None, pass_allowed=True)
+        self.assertEqual(decision.step, "GALAXY_G2_FIRE_MEASURED_KILLSHOT")
 
 
 if __name__ == "__main__":

@@ -6,6 +6,7 @@ from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 from pokiguard_v2.basic_policy import BasicPolicyEngine
 from pokiguard_v2.board_simulator import evaluate_all_moves
@@ -138,6 +139,8 @@ def low_hp(state):
     return SimpleNamespace(player=player, opponents=state.opponents)
 
 
+# Kill tactics after the boss evolution; the Chinh Phục evolution rule is tested on its own.
+@patch("pokiguard_v2.galaxy_glank.CONQUEST_EVOLUTION_REQUIRED", False)
 class G4LowerBoundTests(unittest.TestCase):
     def record(self, measure, drop, turn):
         first = combat_state(boss_hp=5_000_000, turn=turn)
@@ -169,6 +172,8 @@ class G4LowerBoundTests(unittest.TestCase):
         self.assertEqual(measure.cast_count(), 0)
 
 
+# Kill tactics after the boss evolution; the Chinh Phục evolution rule is tested on its own.
+@patch("pokiguard_v2.galaxy_glank.CONQUEST_EVOLUTION_REQUIRED", False)
 class G4KillCertificationTests(unittest.TestCase):
     def trigger_case(self):
         for case, state, moves in denial_states():
@@ -238,6 +243,8 @@ class G4KillCertificationTests(unittest.TestCase):
             self.skipTest('no native case has a tier only outside the minimum-reply pool')
 
 
+# Kill tactics after the boss evolution; the Chinh Phục evolution rule is tested on its own.
+@patch("pokiguard_v2.galaxy_glank.CONQUEST_EVOLUTION_REQUIRED", False)
 class G4PlanMeasuredTests(unittest.TestCase):
     def test_a_measured_exact_tier_at_or_above_boss_hp_prefers_the_killtrigger(self):
         seen = 0

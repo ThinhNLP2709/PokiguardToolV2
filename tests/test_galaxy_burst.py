@@ -117,6 +117,10 @@ class ReasoningBurstTests(unittest.TestCase):
         self.decide(engine, s)
         engine._burst_planner.measure.samples = [60_000, 70_000]
         engine._burst_planner.measure.sample_total = 2
+        pending = self.decide(engine, s)
+        self.assertNotEqual("GALAXY_G5_FIRE_MEASURED_KILL", pending.trace.policy_step)  # boss not evolved yet
+        self.assertEqual("BOSS_EVOLUTION_PENDING", facts(pending).get("kill_blocked"))
+        engine._burst_planner.measure.evolved = True
         result = self.decide(engine, s)
         self.assertEqual("GALAXY_G5_FIRE_MEASURED_KILL", result.trace.policy_step)
         self.assertGreaterEqual(facts(result)["kill_damage_lower_bound"], facts(result)["kill_effective_hp"])

@@ -219,8 +219,12 @@ def plan_g4(state, moves, *, reasoning=False, budget_ms=150, clock=time.perf_cou
         return (-protection(m)['combined'], combo_rank(m), fallback_rank(m))
 
     def certified_kill(m):
+        # Chinh Phục bosses evolve at 30-35% HP and heal to 80% (user 04/12/2026): a kill is only
+        # possible once that evolution was observed.
         tier = stats[m.move]['declared_milestone']
-        return bool(tier and per_tier_counts.get(tier, 0) >= G4_KILL_MIN_SAMPLES
+        from . import galaxy_glank
+        evolution_ok = measured_evolved or not galaxy_glank.CONQUEST_EVOLUTION_REQUIRED
+        return bool(evolution_ok and tier and per_tier_counts.get(tier, 0) >= G4_KILL_MIN_SAMPLES
             and per_tier.get(tier, -1) >= boss_effective_hp)
     # S01: a proven kill ends the match before the boss acts, so every legal
     # move is considered (its known boss Sword reply never happens) and the kill

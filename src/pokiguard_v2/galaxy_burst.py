@@ -147,6 +147,11 @@ class GalaxyBurstPlanner(GalaxyCyclePlanner):
         if (value is None or self.measure.sample_count() < MEASURED_KILL_SAMPLES or boss is None
                 or type(boss.hp) is not int or type(boss.shield) is not int):
             return False
+        from . import galaxy_glank
+        if galaxy_glank.CONQUEST_EVOLUTION_REQUIRED and not self.measure.evolved:
+            # Chinh Phục bosses evolve at 30-35% HP and heal to 80% (user 04/12/2026): no kill before.
+            facts["kill_blocked"] = "BOSS_EVOLUTION_PENDING"
+            return False
         low, _ = self._multipliers(facts, own, cost)
         damage = value * facts["target_hits"] * low
         if facts["pet_alias"] == "G5" and facts.get("seals_before_cast") == G5_DECLARATION["seal_burst_at"] - 1:

@@ -39,6 +39,7 @@ class G4BossTurnRulesTests(unittest.TestCase):
             seen += 1
         self.assertGreater(seen, 0)
 
+    @__import__("unittest.mock").mock.patch("pokiguard_v2.galaxy_glank.CONQUEST_EVOLUTION_REQUIRED", False)
     def test_a_proven_kill_still_comes_first(self):
         for case, state, moves in denial_states():
             if not any(milestone(m.total.total_effective) for m in moves):

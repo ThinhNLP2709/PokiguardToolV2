@@ -49,6 +49,15 @@ BASIC giữ nguyên và vẫn là mặc định. Đây là chỉ đạo sản ph
 - **Chưa chốt:** hoãn tiến hóa/giữ skill (D-U6), đọc bộ nhớ mới (D-U2), văn bản đồng ý gửi dữ
   liệu (D-U3), S02 dùng sát thương quan sát trong trận.
 
+### Boss bản đồ Chinh Phục tiến hóa — người dùng nhắc 04/12/2026
+
+- Mọi boss trong bản đồ Chinh Phục: khi bị đánh còn **30–35% máu** thì tiến hóa, **hồi về 80% máu** và tăng
+  sát thương nhẹ. Đây là kiến thức đã biết, không cần "đo ngưỡng" từng boss.
+- Áp dụng: trước khi thấy boss tiến hóa, không có đòn nào được coi là kết liễu (G2 killshot, G4 kill-trigger,
+  G5/G17 measured kill), và G2 không giữ skill chờ kết liễu.
+- Chiến thuật trận (user 04/12): giành Mana và chặn boss ăn Mana/Hút để ra skill đầu trước boss; boss Hút sẽ
+  lấy mất Nộ của ta.
+
 ### Thẻ bài trong trận — người dùng chốt 02/12/2026
 
 - Suy luận được phép dùng các thẻ (hỗ trợ, hồi phục, tấn công, skill) **user đã chọn sẵn trước khi farm**, sau

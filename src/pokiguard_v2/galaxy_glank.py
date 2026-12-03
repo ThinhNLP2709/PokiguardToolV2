@@ -34,6 +34,9 @@ PENDING_CAST_STALE_TURNS = 3
 # be far smaller than the heal itself because an intervening cast's damage is
 # masked inside it (live: +8..9% of max landing exactly at 80%). Detect it as a
 # rise landing near-full, or any huge rise; routine regen stays far below both.
+# User 04/12/2026: every Chinh Phục boss evolves at 30-35% HP and heals to 80% (slightly more damage),
+# so a kill is only possible after that evolution was observed in the match.
+CONQUEST_EVOLUTION_REQUIRED = True
 BOSS_EVOLVE_RESTORE_MIN_SHARE = 0.70
 BOSS_EVOLVE_JUMP_SHARE = 0.05
 BOSS_EVOLVE_HUGE_JUMP_SHARE = 0.30
@@ -296,7 +299,10 @@ class GlankPlanner:
         if can_cast:
             if needs_defense:
                 return fire("FIRE_PROTECTION")
-            if predicted_damage is not None and boss_effective_hp is not None:
+            # User 04/12/2026: Chinh Phục bosses evolve at 30-35% HP and heal to 80%, so no hit is a
+            # kill (and no kill is worth holding the skill for) until the evolution was observed.
+            if (predicted_damage is not None and boss_effective_hp is not None
+                    and (self.measure.evolved or not CONQUEST_EVOLUTION_REQUIRED)):
                 if predicted_damage >= boss_effective_hp:
                     return fire("FIRE_MEASURED_KILLSHOT", kill_certified=False)
                 if self.killshot_holds >= KILLSHOT_HOLD_LIMIT:
