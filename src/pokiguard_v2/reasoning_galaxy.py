@@ -15,8 +15,9 @@ def per_pet_options(intent, *, g4):
     """Options for the synchronous per-pet tactics; no worker or selection adapter."""
     if g4:
         return {"galaxy_reasoning": True, "g4_reasoning_budget_ms": min(250, intent.settings.budget_ms)}
-    # D-C1..D-C5 (03/12/2026): Galaxy reasoning may use one listed support card per turn.
-    return {"galaxy_reasoning": True, "support_cards": True}
+    # Support cards stay off until the controller can click them (live 03/12/2026: the card slot
+    # was not proven and the plan re-proposed the card until the turn timed out).
+    return {"galaxy_reasoning": True}
 
 
 class GalaxyReasoningSession:

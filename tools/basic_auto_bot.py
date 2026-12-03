@@ -1987,10 +1987,9 @@ def _without_optional_card_actions(
     cards = state.cards
     fusion = state.fusion
     if PolicyAction.CAST in suppressed:
-        cards = tuple(
-            replace(card, interactable=False) if card.is_attack else card
-            for card in cards
-        )
+        # A skipped CAST suppresses every card this turn, support cards included,
+        # so a card the controller cannot click is never re-proposed in a loop.
+        cards = tuple(replace(card, interactable=False) for card in cards)
     if PolicyAction.EVOLVE in suppressed and fusion is not None:
         fusion = replace(fusion, ui_interactable=False)
     if cards is state.cards and fusion is state.fusion:
