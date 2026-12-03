@@ -79,6 +79,7 @@ def resolve_runtime_card_strip(
     fusion_expected: bool,
     fusion_skill_card_data_address: int | None,
     prior_current_session_layout: RuntimeCardStripLayout | None = None,
+    main_skill_card_data_address: int | None = None,
 ) -> RuntimeCardStripLayout:
     """Resolve the current visual strip from authoritative Board/CardUI data.
 
@@ -91,6 +92,11 @@ def resolve_runtime_card_strip(
     selected = tuple(selected_card_data_addresses)
     rendered = tuple(rendered_card_data_addresses)
     skill = fusion_skill_card_data_address
+    # Game order (user 03/12/2026): a main pet that has its own skill shows that
+    # skill card first, then the Fusion card (if any), then the carried cards.
+    main = main_skill_card_data_address
+    if main is not None and (main <= 0 or main in selected or main not in rendered):
+        return RuntimeCardStripLayout(False, 0, (), None, "invalid_main_skill_card_pointer")
     if not 0 <= cards_in_hand_count <= 16:
         return RuntimeCardStripLayout(False, 0, (), None, "invalid_cards_in_hand_count")
     if any(value <= 0 for value in selected + rendered):
@@ -111,11 +117,12 @@ def resolve_runtime_card_strip(
             False, cards_in_hand_count, (), None,
             "pet_skill_requires_current_native_geometry",
         )
-    expected_rendered = set(selected)
+    expected_rendered = set(selected) | ({main} if main is not None else set())
     if not set(rendered).issubset(expected_rendered):
         return RuntimeCardStripLayout(False, 0, (), None, "unexpected_live_card_data")
 
-    expected_count = len(selected) + int(fusion_expected)
+    main_offset = int(main is not None)
+    expected_count = len(selected) + int(fusion_expected) + main_offset
     if cards_in_hand_count != expected_count:
         return RuntimeCardStripLayout(
             False,
@@ -126,12 +133,17 @@ def resolve_runtime_card_strip(
         )
 
     slot_count = expected_count
-    ordinary_slot_offset = int(fusion_expected)
+    ordinary_slot_offset = main_offset + int(fusion_expected)
     card_slots = tuple(
         (address, selected_index + ordinary_slot_offset)
         for selected_index, address in enumerate(selected)
     )
-    fusion_slot = 0 if fusion_expected else None
+    fusion_slot = main_offset if fusion_expected else None
+    if main is not None:
+        return RuntimeCardStripLayout(
+            True, slot_count, card_slots, fusion_slot,
+            "main_skill_left_then_fusion_then_selected_cards_order", pet_skill_slot=0,
+        )
     return RuntimeCardStripLayout(
         True,
         slot_count,
