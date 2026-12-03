@@ -35,6 +35,52 @@ BOSS_CARD_DECLARATION = FrozenJSON.of(dict(
     evidence='EXACT_DAMAGE_7_OF_7_NO_CAST_BELOW_COST_41_OF_41_CAST_7_OF_17_AT_OR_ABOVE_20261130'))
 BOSS_CARD = BOSS_CARD_DECLARATION.plain()
 
+# User 04/12/2026 (card screenshot): from Ancient Island on every boss carries "Diệt Thế Ấn" plus a
+# +100 Mana and a +50 Rage card. Diệt Thế Ấn eats every Sword, Rage and Drain gem on the board, each
+# Sword hits for 2x attack as when Swords are eaten normally, may freeze for 1 turn (declared 35%,
+# never used as a probability), cooldown 2 turns, needs 200 Mana + 100 Rage; cast when affordable.
+DIET_THE_AN = FrozenJSON.of(dict(
+    id='user.boss_card.diet_the_an.20261204.v1', name='DIET_THE_AN', mana_cost=200, rage_cost=100,
+    eats=('sword', 'rage', 'drain'), sword_attack_multiplier=2, freeze_turns=1, cooldown_turns=2,
+    boss_support_cards=dict(mana=100, rage=50), scope='FROM_ANCIENT_ISLAND_ONWARD',
+    cast_rule='CAST_WHEN_AFFORDABLE', support='USER_DECLARED')).plain()
+
+
+def diet_the_an_threat(boss, board_cells):
+    """Next-boss-turn Diệt Thế Ấn: READY / POSSIBLE (its +100 Mana / +50 Rage cards) / NOT_READY / UNKNOWN,
+    with the damage interval of eating every Sword left on the board (known cells; unknown cells leave
+    the upper bound open). Evidence for caution only, never a probability or a survival proof."""
+    boss = boss if type(boss) is dict else {}
+    mana, rage, attack = _number(boss.get('mana')), _number(boss.get('rage')), _number(boss.get('attack'))
+    card = DIET_THE_AN
+    if mana is None or rage is None:
+        state = 'UNKNOWN'
+    elif mana >= card['mana_cost'] and rage + TURN_START_RAGE_GAIN >= card['rage_cost']:
+        state = 'READY'
+    elif (mana + card['boss_support_cards']['mana'] >= card['mana_cost']
+          and rage + TURN_START_RAGE_GAIN + card['boss_support_cards']['rage'] >= card['rage_cost']):
+        state = 'POSSIBLE'
+    else:
+        state = 'NOT_READY'
+    swords = unknown = drains = 0
+    for row in board_cells or ():
+        for cell in row:
+            gem = getattr(getattr(cell, 'gem', None), 'value', None)
+            if gem == 'sword':
+                swords += getattr(cell, 'multiplier', 1) or 1
+            elif gem == 'drain':
+                drains += 1
+            elif gem in (None, 'unknown'):
+                unknown += 1
+    if attack is None or attack == 0:
+        damage = Interval(None, None, 'UNKNOWN')
+    else:
+        low = card['sword_attack_multiplier'] * attack * swords
+        damage = Interval(low, None if unknown else low, 'USER_DECLARED')
+    return dict(schema=SCHEMA, card=card['name'], readiness=state, damage_if_cast=damage.plain(),
+        sword_load=swords, drain_gems=drains, unknown_cells=unknown, support=card['support'], probability=None)
+
+
 # Self-pump by declared island tier (boss_knowledge.ISLAND_TIER). Only the
 # tier the user placed before Ancient Island is known not to self-charge.
 SELF_PUMP_BY_TIER = {'BEFORE_ANCIENT_ISLAND': (0, 0)}

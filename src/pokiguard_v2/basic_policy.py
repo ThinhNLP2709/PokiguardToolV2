@@ -2343,13 +2343,22 @@ class BasicPolicyEngine:
                         attack=getattr(boss_actor, "attack", None)),
                     dict(hp=player.hp if player is not None else None,
                          shield=player.shield if player is not None else None)) if boss_actor is not None else None
+                from .reasoning_effects import diet_the_an_threat
+                diet = diet_the_an_threat(dict(mana=getattr(boss_actor, "mana", None),
+                    rage=getattr(boss_actor, "power", None), attack=getattr(boss_actor, "attack", None)),
+                    state.board.cells) if boss_actor is not None else None
+                diet_ready = diet is not None and diet["readiness"] in ("READY", "POSSIBLE")
+                bounds = [threat["damage_if_cast"]["high"] if threat is not None
+                          and threat["readiness"] != "NOT_READY" else None,
+                          diet["damage_if_cast"]["low"] if diet_ready else None]
+                bounds = [value for value in bounds if type(value) in (int, float)]
                 advice = plan_support_card(state, state.cards,
                     missing_mana=0 if galaxy_ready else (missing_mana or 0),
                     missing_rage=0 if galaxy_ready else (missing_rage or 0),
-                    boss_hit_upper=(threat["damage_if_cast"]["high"] if threat is not None
-                                    and threat["readiness"] != "NOT_READY" else None),
+                    # Diệt Thế Ấn (Ancient Island on) eats every Sword on the board at 2x attack.
+                    boss_hit_upper=max(bounds) if bounds else None,
                     needs_resource_gems=bool(missing_mana or missing_rage),
-                    boss_skill_ready=threat is not None and threat["readiness"] == "READY",
+                    boss_skill_ready=(threat is not None and threat["readiness"] == "READY") or diet_ready,
                     # User 04/12/2026: Phản Dame only spends Mana; when Rage is what the skill lacks it
                     # is not the bottleneck, so Mana is reserved only once Rage is ready.
                     protect_skill_mana=(required_mana or 0) if not missing_rage else 0)

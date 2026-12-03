@@ -49,6 +49,14 @@ BASIC giữ nguyên và vẫn là mặc định. Đây là chỉ đạo sản ph
 - **Chưa chốt:** hoãn tiến hóa/giữ skill (D-U6), đọc bộ nhớ mới (D-U2), văn bản đồng ý gửi dữ
   liệu (D-U3), S02 dùng sát thương quan sát trong trận.
 
+### Thẻ boss "Diệt Thế Ấn" (từ Đảo Cổ Đại) — người dùng cung cấp 04/12/2026
+
+- Mọi boss từ Đảo Cổ Đại trở đi dùng chung thẻ **Diệt Thế Ấn**, kèm 1 thẻ **+100 Mana** và 1 thẻ **+50 Nộ**.
+- Diệt Thế Ấn: ăn sạch mọi viên **Kiếm, Nộ, Hút** trên bàn; mỗi viên Kiếm gây **2x công** như khi ăn Kiếm
+  thường; 35% gây **Đóng băng 1 lượt**; hồi chiêu 2 lượt; cần **200 Mana + 100 Nộ**; boss tung khi đủ điều kiện.
+- Áp dụng (Suy luận Galaxy): khi boss đủ (hoặc có thể đủ nhờ thẻ +100/+50) để tung, chọn nước để lại ít Kiếm
+  trên bàn nhất, tính sát thương này cho quyết định hồi máu và bật Phản Dame. 35% không dùng như xác suất.
+
 ### Boss bản đồ Chinh Phục tiến hóa — người dùng nhắc 04/12/2026
 
 - Mọi boss trong bản đồ Chinh Phục: khi bị đánh còn **30–35% máu** thì tiến hóa, **hồi về 80% máu** và tăng

@@ -174,6 +174,19 @@ class GalaxyCyclePlanner:
             return completed, progress, next_deficit
 
         boss_lines = {}
+        from .reasoning_effects import diet_the_an_threat
+        diet = diet_the_an_threat(dict(mana=getattr(boss, "mana", None), rage=getattr(boss, "power", None),
+            attack=getattr(boss, "attack", None)), state.board.cells) if boss is not None else None
+        diet_ready = diet is not None and diet["readiness"] in ("READY", "POSSIBLE")
+        facts["boss_diet_the_an"] = None if diet is None else dict(readiness=diet["readiness"],
+            sword_load=diet["sword_load"], damage_if_cast=diet["damage_if_cast"])
+
+        def sword_load_left(move):
+            # User 04/12/2026: Diệt Thế Ấn eats every Sword left on the board (2x attack each), so
+            # when the boss can cast it next turn, leave as few Swords (multipliers) as possible.
+            if not diet_ready:
+                return 0
+            return sum((cell.multiplier or 1) for row in move.result for cell in row if cell.gem is GemType.SWORD)
 
         def boss_resource_line(move):
             # User 04/12/2026: never leave the boss a known Mana line (its skill comes first) or a
@@ -187,7 +200,8 @@ class GalaxyCyclePlanner:
         def rank(move):
             completed, progress, next_deficit = resource_values(move)
             risk = move.sword_risk
-            return (-completed, boss_resource_line(move), -round(progress, 9), round(next_deficit, 9),
+            return (-completed, sword_load_left(move), boss_resource_line(move), -round(progress, 9),
+                round(next_deficit, 9),
                 risk.opponent_sword_reply_effective_max, self._move_preference(move),
                 risk.opponent_sword_replies, move.unknown_exposure.cells, risk.danger_score, move.move)
 
