@@ -8614,6 +8614,17 @@ def run(args: argparse.Namespace, *, shared_runtime: SharedCombatRuntime | None 
                 _beep("pause", not args.no_beep)
                 continue
             _write(log, "policy_decision", **fields, trace=decision.trace)
+            layout = getattr(provider, "_last_card_layout", None)
+            layout_key = None if layout is None else (layout.resolved, layout.slot_count, layout.reason,
+                                                      len(layout.card_slots), layout.pet_skill_slot)
+            if layout_key != getattr(provider, "_logged_card_layout_key", None):
+                # Evidence only: why the card strip did or did not map every selected card.
+                provider._logged_card_layout_key = layout_key
+                _write(log, "card_layout_observed", resolved=None if layout is None else layout.resolved,
+                       slotCount=None if layout is None else layout.slot_count,
+                       reason=None if layout is None else layout.reason,
+                       mappedCards=None if layout is None else len(layout.card_slots),
+                       petSkillSlot=None if layout is None else layout.pet_skill_slot)
 
             if decision.trace.blocker == "TURN_TIMER_SAFETY_MARGIN":
                 counters.too_late += 1
