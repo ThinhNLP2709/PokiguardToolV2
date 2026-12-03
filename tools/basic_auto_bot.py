@@ -10538,6 +10538,8 @@ def run(args: argparse.Namespace, *, shared_runtime: SharedCombatRuntime | None 
                         continue
                     slot_index = card.ui_slot
                     slot_count = card.ui_slot_count
+                    if support:
+                        control = GameplayControl.SUPPORT_CARD
                 capture = capture_client_rgb(target.pid)
                 leave_modal = locate_confirm_leave(
                     capture.rgb, capture.width, capture.height

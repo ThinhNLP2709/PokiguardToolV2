@@ -19,6 +19,8 @@ class GameplayControl(str, Enum):
     EVOLVE = "EVOLVE"
     CAST_ATTACK = "CAST_ATTACK"
     PET_SKILL = "PET_SKILL"
+    # Support cards (Mana, heal, reflect...) are not warm/orange: same tile proof, no warm check.
+    SUPPORT_CARD = "SUPPORT_CARD"
 
 
 @dataclass(frozen=True)
