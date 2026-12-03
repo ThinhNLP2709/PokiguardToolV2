@@ -10949,6 +10949,24 @@ def run(args: argparse.Namespace, *, shared_runtime: SharedCombatRuntime | None 
                         fusion_attempts_by_turn.get(fusion_turn_key, 0) + 1
                     )
                     _write(log, "action_sent", action="EVOLVE", identity=identity, attemptIndex=evolve_attempts, mana=fresh.player.mana if fresh.player else None, manaCost=pending_action.mana_cost, locator=locator, inputDeliveryMode=input_delivery_config.mode, cardLease=card_lease_result, **fields)
+                elif getattr(pending_action, "support_card", False):
+                    # User 04/12/2026: the game sends no signal for support cards. The click
+                    # is the action; the turn is not consumed, so re-read and keep playing.
+                    counters.input_actions_total += 1
+                    _write(log, "action_sent", action="SUPPORT_CARD", identity=identity, card=card,
+                           manaBefore=fresh.player.mana if fresh.player else None, locator=locator,
+                           inputDeliveryMode=input_delivery_config.mode, cardLease=card_lease_result,
+                           waitState="NONE_CLICK_IS_THE_ACTION", **fields)
+                    if card_lease_result is not None and card_lease_result.status is not LeaseStatus.COMPLETE:
+                        guard.stop()
+                        stop_reason = "PINNED_UI_CARD_LEASE_CLEANUP_FAILED"
+                        break
+                    guard.complete_pending()
+                    _write(log, "support_card_accepted", cardId=card.card_id, cardName=card.name,
+                           elementType=card.element_type, turn=fresh.battle.turn_number,
+                           proof="CLICK_SENT", consumesTurn=False)
+                    time.sleep(args.interval)
+                    continue
                 else:
                     counters.cast_sent += 1
                     if pending_action.mandatory_after_idle_2:
