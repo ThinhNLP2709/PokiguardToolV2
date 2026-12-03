@@ -119,9 +119,10 @@ def plan_support_card(state, cards, *, missing_mana=0, missing_rage=0, boss_hit_
         if heals:
             need = (boss_hit_upper or 0) - (hp + shield) + 1 if threat else LOW_HP_RATIO * max_hp - hp
             enough = [c for c in heals if _gain(c, own) >= need]
-            # Smallest heal that covers the need; HEAL_CELL (1 per match) only when nothing smaller does.
-            pick = min(enough or heals, key=lambda c: (c.element_type.upper() == "HEAL_CELL" and bool(enough),
-                                                       _gain(c, own) if enough else -_gain(c, own)))
+            # User 04/12/2026: Hồi Sinh Tế Bào first, then the smallest heal that covers the need.
+            cells = [c for c in heals if c.element_type.upper() == "HEAL_CELL"]
+            pick = cells[0] if cells else min(enough or heals,
+                key=lambda c: _gain(c, own) if enough else -_gain(c, own))
             return CardAdvice(pick, "HEAL", "HEAL_LOW_HP" if not threat else "HEAL_BOSS_THREAT",
                               dict(hp=hp, need=round(need), gain=round(_gain(pick, own))))
         if threat and by_family.get("DEATH_WARD"):

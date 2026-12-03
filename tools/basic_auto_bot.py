@@ -4162,7 +4162,7 @@ def run(args: argparse.Namespace, *, shared_runtime: SharedCombatRuntime | None 
             if pending.consumes_turn is False:
                 # D-C1 support card: same turn, the card itself shows it was used.
                 try:
-                    _participants, support_cards_after = provider.read_current_combat_evidence()
+                    support_participants, support_cards_after = provider.read_current_combat_evidence()
                 except (OSError, RuntimeError, ValueError):
                     return False
                 card_after = next((card for card in support_cards_after
@@ -4170,7 +4170,10 @@ def run(args: argparse.Namespace, *, shared_runtime: SharedCombatRuntime | None 
                 same_turn = getattr(runtime, "turn", None) == pending.identity.source.turn
                 # Live 03/12: the card flags may not flip; the server card response or a
                 # new last-used turn also proves the click (never a guess).
-                used = bool(pending.response_success is True or card_after is not None and (
+                local_after = next((p for p in support_participants if p.is_local is True), None)
+                resource_changed = bool(pending.support_before is not None and local_after is not None
+                    and (local_after.hp, local_after.mana, local_after.power) != pending.support_before)
+                used = bool(resource_changed or pending.response_success is True or card_after is not None and (
                     card_after.has_used_this_turn is True or card_after.has_used_this_match is True
                     or card_after.last_turn_used != pending.card_last_turn_used))
                 if not (same_turn and used):
@@ -7165,6 +7168,13 @@ def run(args: argparse.Namespace, *, shared_runtime: SharedCombatRuntime | None 
                         time.sleep(args.interval)
                         continue
 
+                if (getattr(pending, "support_card", False) and pass_stage in {"B4", "B5"}
+                        and try_complete_b4_cast(pending, __import__("types").SimpleNamespace(
+                            turn=raw_runtime.turn if raw_runtime is not None
+                            else (state.battle.turn_number if state is not None else None)))):
+                    # D-C1: a support card finishes in its own turn; the turn continues.
+                    time.sleep(args.interval)
+                    continue
                 response_deadline = (
                     pending.response_deadline
                     if pending.response_deadline is not None
@@ -10657,6 +10667,10 @@ def run(args: argparse.Namespace, *, shared_runtime: SharedCombatRuntime | None 
                         card.has_used_this_turn
                     )
                     pending_action.support_card = support
+                    pending_action.support_before = (
+                        (fresh.player.hp, fresh.player.mana, fresh.player.power)
+                        if support and fresh.player is not None else None
+                    )
                 if hotkeys.emergency_stop_requested() or _farm_emergency_requested(
                     shared_runtime
                 ):

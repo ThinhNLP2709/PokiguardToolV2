@@ -43,11 +43,11 @@ class SupportCardTests(unittest.TestCase):
         self.assertEqual("RAGE", advice.family)
         self.assertIsNone(plan_support_card(state(), [MANA], missing_mana=150))  # 101 cannot cover 150
 
-    def test_low_hp_uses_the_smallest_sufficient_heal_and_keeps_heal_cell(self):
+    def test_low_hp_uses_heal_cell_first_then_the_smallest_sufficient_heal(self):
         advice = plan_support_card(state(hp=34_000), [HEAL_250, HEAL_20, HEAL_CELL])
-        self.assertIs(HEAL_20, advice.card)  # 20% covers the gap to 35%; Hồi Sinh Tế Bào is kept
-        advice = plan_support_card(state(hp=10_000), [HEAL_250, HEAL_CELL])
-        self.assertIs(HEAL_CELL, advice.card)  # nothing smaller is enough
+        self.assertIs(HEAL_CELL, advice.card)  # user 04/12: Hồi Sinh Tế Bào first
+        advice = plan_support_card(state(hp=34_000), [HEAL_250, HEAL_20])
+        self.assertIs(HEAL_20, advice.card)  # 20% covers the gap to 35%
 
     def test_a_boss_hit_of_half_the_bar_triggers_a_heal(self):
         advice = plan_support_card(state(hp=60_000), [HEAL_20, HEAL_CELL], boss_hit_upper=40_000)

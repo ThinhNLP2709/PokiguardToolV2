@@ -335,6 +335,8 @@ class PendingAutonomousAction:
     response_wait_extensions: int = 0
     # D-C1 support card: a CAST that spends no turn.
     support_card: bool = False
+    # (hp, mana, rage) before a support card; a change in the same turn proves the click.
+    support_before: tuple | None = None
 
     @property
     def consumes_turn(self) -> bool:
