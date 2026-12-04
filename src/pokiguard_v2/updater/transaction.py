@@ -18,7 +18,7 @@ import time
 from .package import extract, inspect_package
 from .protocol import EXE_NAME, require, verify, newer, installed_build, UpdateError
 from ..compatibility.profile import atomic_json, file_hash, load_json
-from ..controller_lease import AutomationControllerLease
+from ..controller_lease import AutomationControllerLease, ControllerLeaseError
 
 
 def outside_game(path: Path):
@@ -129,7 +129,13 @@ def restart(install: Path):
 
 
 def apply(job: Path, *, wait=wait_for_parent, health=run_health, start=restart):
-    """Called from a copied helper after UI shutdown. Keep old bundle on disk."""
+    """Called from a copied helper after UI shutdown. Keep old bundle on disk.
+
+    Whatever happens after the handoff is read, a requested restart reopens the
+    bundle that is installed now (new on success, old otherwise) and the reason
+    is recorded for the reopened UI (field report 04/12/2026: a failure before
+    the swap used to leave the user with no tool running and no message).
+    """
     job = job.resolve()
     require(len(job.name) == 32 and all(c in "0123456789abcdef" for c in job.name), "UPDATE_JOB_INVALID")
     outside_game(job)
@@ -139,20 +145,43 @@ def apply(job: Path, *, wait=wait_for_parent, health=run_health, start=restart):
             "UPDATE_INSTALL_INVALID")
     outside_game(install)
     require(job not in install.parents and install not in job.parents, "UPDATE_HELPER_NOT_SEPARATE")
-    release = verify(load_json(job / "manifest.json"))
-    wait(info["parent_pid"], install / EXE_NAME)
     data_root = Path(info["data_root"]).resolve()
     outside_game(data_root)
+    outcome = failure = None
+    try:
+        outcome = _transact(job, info, install, data_root, wait=wait, health=health)
+    except Exception as exc:
+        failure = exc
+    # Another open tool owns the lease: it is still running, so do not start a second one.
+    if info.get("restart") is True and not isinstance(failure, ControllerLeaseError):
+        try:
+            build = installed_build(install)
+            row = {"status": "committed" if failure is None and outcome == "committed" else
+                   "rolled_back" if outcome == "rolled_back" or getattr(failure, "rolled_back", False)
+                   else "failed",
+                   "version": build["version"], "build": build["build"]}
+            if failure is not None:
+                row["reason"] = getattr(failure, "reason", None) or type(failure).__name__
+            atomic_json(data_root / "updates/last-result.json", row)
+        except (OSError, ValueError, KeyError, TypeError, UpdateError):
+            pass  # Diagnostic storage failure must not prevent reopening a valid bundle.
+        if (install / EXE_NAME).is_file():
+            start(install)  # Normal app startup never auto-starts or resumes a run.
+    if failure is not None:
+        raise failure
+    return outcome
+
+
+def _transact(job, info, install, data_root, *, wait, health):
+    release = verify(load_json(job / "manifest.json"))
+    wait(info["parent_pid"], install / EXE_NAME)
     area = install.parent / (".Pokiguard-update-" + job.name)
     require(area.resolve().parent == install.parent and not area.is_symlink(), "UPDATE_AREA_INVALID")
     old = area / "previous"
     failed = area / ("failed-" + secrets.token_hex(4))
     journal = job / "transaction.json"
     status = load_json(journal).get("status") if journal.is_file() else "prepared"
-    failure = None
-    with AutomationControllerLease(data_root / ".desktop_ui.lock"), \
-         AutomationControllerLease(data_root / "logs/.automation_controller.lock"), \
-         AutomationControllerLease(data_root / "updates/.install.lock"):
+    with AutomationControllerLease(data_root / ".desktop_ui.lock"),          AutomationControllerLease(data_root / "logs/.automation_controller.lock"),          AutomationControllerLease(data_root / "updates/.install.lock"):
         if status == "committed":
             return "committed"
         # A retry after interruption restores the last known installation first.
@@ -185,14 +214,9 @@ def apply(job: Path, *, wait=wait_for_parent, health=run_health, start=restart):
                     rename(install, failed)
                 rename(old, install)
             atomic_json(journal, {"status": "rolled_back", "error": str(exc), "install": str(install)})
-            failure = exc
-    if info.get("restart") is True:
-        try:
-            atomic_json(data_root / "updates/last-result.json", {"status": "rolled_back" if failure else "committed",
-                        "version": installed_build(install)["version"], "build": installed_build(install)["build"]})
-        except OSError:
-            pass  # Diagnostic storage failure must not prevent reopening a valid bundle.
-        start(install)  # Normal app startup never auto-starts or resumes a run.
-    if failure is not None:
-        raise failure
+            try:
+                exc.rolled_back = True
+            except AttributeError:
+                pass
+            raise
     return "committed"

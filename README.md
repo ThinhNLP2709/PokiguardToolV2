@@ -5,6 +5,12 @@
 chưa chạy B1/B2. Solver/policy/input giữ nguyên.
 [Báo cáo B19](docs/petpuzzle_b19_compatibility_report.md).
 
+## Bản phát hành v1.3.11 — thẻ hỗ trợ, thẻ boss Diệt Thế Ấn, sửa cập nhật tự mở lại
+
+Suy luận Galaxy dùng thẻ hỗ trợ mang theo (bơm Mana/Nộ rồi skill, hồi máu, Phản Dame), giành Mana đầu trận, chặn
+boss ăn Mana/Hút, tính thẻ Diệt Thế Ấn của boss từ Đảo Cổ Đại. Cập nhật lỗi vẫn tự mở lại tool.
+[Chi tiết](docs/v1.3.11_release_report.md).
+
 ## Bản phát hành v1.3.10 — G5 Galaxy Aquar, G17 Galaxy Hollyfrost Fox
 
 Cập nhật trong app từ v1.3.9. Nhận thẻ Galaxy mới của B19 (G5/G17); Suy luận giữ skill khi bàn ít viên

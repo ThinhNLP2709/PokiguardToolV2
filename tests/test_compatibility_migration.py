@@ -593,6 +593,10 @@ class DesktopIsolationTests(unittest.TestCase):
         self.assertEqual('v1.3.10', release1310['version'])
         self.assertFalse(release1310['runtime_profile_authority'])
         self.assertEqual({'src/pokiguard_v2/version.py'}, set(release1310['reviewed_files']))
+        release1311 = p.load_json(root / 'tests/fixtures/compatibility/release_1311.json')
+        self.assertEqual('v1.3.11', release1311['version'])
+        self.assertFalse(release1311['runtime_profile_authority'])
+        self.assertEqual({'src/pokiguard_v2/version.py'}, set(release1311['reviewed_files']))
         skill = p.load_json(root / 'tests/fixtures/compatibility/active_skill_evidence_20261123.json')
         self.assertEqual('pokiguard.compatibility.active-skill-evidence.v1', skill['schema'])
         self.assertFalse(skill['runtime_profile_authority'])
@@ -639,7 +643,7 @@ class DesktopIsolationTests(unittest.TestCase):
                 self.assertEqual(expected, record['before_sha256'], name)
                 self.assertNotEqual(record['before_sha256'], record['after_sha256'], name)
                 expected = record['after_sha256']
-            for label in (release, release138, release139, release1310):  # each release label starts from the previous one
+            for label in (release, release138, release139, release1310, release1311):  # each release label starts from the previous one
                 if name in label['reviewed_files']:
                     record = label['reviewed_files'][name]
                     self.assertEqual(expected, record['before_sha256'], name)

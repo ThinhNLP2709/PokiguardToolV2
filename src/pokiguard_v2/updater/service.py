@@ -24,6 +24,9 @@ def last_result_message():
         row = load_json(root() / "last-result.json")
         if row.get("status") == "rolled_back":
             return "Lần cập nhật trước không đạt kiểm tra; đã khôi phục bản cũ."
+        if row.get("status") == "failed":
+            return (f"Lần cập nhật trước chưa cài được ({row.get('reason', 'UNKNOWN')}); đang dùng "
+                    f"{row['version']} · build {row['build']}. Có thể tải bản mới từ GitHub và giải nén đè.")
         if row.get("status") == "committed":
             return f"Đã cập nhật {row['version']} · build {row['build']}. Chưa khởi chạy lượt chơi."
     except (OSError, ValueError, KeyError, TypeError):

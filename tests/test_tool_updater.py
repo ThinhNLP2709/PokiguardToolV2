@@ -197,6 +197,23 @@ class TransactionTests(UpdateFixture):
             with self.assertRaises(ControllerLeaseError):self.apply()
         self.assertEqual(before,snapshot(self.install))
 
+    def test_a_failure_before_the_swap_still_reopens_the_installed_tool(self):
+        starts=[]
+        def lost(*_): raise p.UpdateError('UPDATE_PARENT_IMAGE_MISMATCH')
+        with self.assertRaisesRegex(p.UpdateError,'PARENT_IMAGE_MISMATCH'):
+            tx.apply(self.job,wait=lost,health=lambda *_:None,start=lambda i:starts.append(p.installed_build(i)['build']))
+        self.assertEqual([p.installed_build(self.install)['build']],starts)
+        row=json.loads((self.data/'updates/last-result.json').read_text(encoding='utf-8'))
+        self.assertEqual(('failed','UPDATE_PARENT_IMAGE_MISMATCH'),(row['status'],row['reason']))
+
+    def test_another_open_tool_is_not_doubled_by_a_restart(self):
+        from pokiguard_v2.controller_lease import AutomationControllerLease,ControllerLeaseError
+        starts=[]
+        with AutomationControllerLease(self.data/'logs/.automation_controller.lock'):
+            with self.assertRaises(ControllerLeaseError):
+                self.apply(start=lambda i:starts.append(i))
+        self.assertEqual([],starts)
+
     def test_install_changed_since_handoff_is_rejected(self):
         (self.install/p.EXE_NAME).write_bytes(b'changed by another update')
         with self.assertRaisesRegex(p.UpdateError,'OLD_INSTALL_CHANGED'):self.apply()
