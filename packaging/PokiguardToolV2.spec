@@ -71,6 +71,7 @@ a = Analysis(
         "pokiguard_v2.reasoning_refill",
         "pokiguard_v2.server_event_evidence",
         "pokiguard_v2.card_effects",
+        "pokiguard_v2.boss_scope",
         "pokiguard_v2.packaged_verification",
         "tools.boss_entry",
         "tools.technical_recovery",

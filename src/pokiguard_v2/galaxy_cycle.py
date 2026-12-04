@@ -177,7 +177,8 @@ class GalaxyCyclePlanner:
         from .reasoning_effects import diet_the_an_threat
         diet = diet_the_an_threat(dict(mana=getattr(boss, "mana", None), rage=getattr(boss, "power", None),
             attack=getattr(boss, "attack", None)), state.board.cells) if boss is not None else None
-        diet_ready = diet is not None and diet["readiness"] in ("READY", "POSSIBLE")
+        diet_ready = (getattr(self, "boss_scope", None) != "BEFORE_ANCIENT" and diet is not None
+                      and diet["readiness"] in ("READY", "POSSIBLE"))
         facts["boss_diet_the_an"] = None if diet is None else dict(readiness=diet["readiness"],
             sword_load=diet["sword_load"], damage_if_cast=diet["damage_if_cast"])
 

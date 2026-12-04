@@ -3568,6 +3568,15 @@ def run(args: argparse.Namespace, *, shared_runtime: SharedCombatRuntime | None 
             log = attach_shadow_log(log, shadow_adapter, policy.config)
             input_delivery_stack.callback(stop_shadow_safely, shadow_adapter)
         runtime = shared_runtime or _create_shared_combat_runtime(target, args, v1_config)
+        if galaxy_reasoning:
+            # User 04/12/2026: the room already names the boss; keep its island for the boss card model.
+            try:
+                from pokiguard_v2.boss_scope import read_current_boss_scope
+                boss_scope = read_current_boss_scope(target.resolver)
+            except Exception as exc:
+                boss_scope = dict(scope=None, reason="BOSS_SCOPE_" + type(exc).__name__)
+            policy.set_boss_scope(boss_scope.get("scope"))
+            _write(log, "boss_scope_observed", **boss_scope)
         if selection_adapter is not None:
             from pokiguard_v2.reasoning_selection import (
                 OFFLINE_CONTEXT, revalidate_safely, select_safely, stop_safely,

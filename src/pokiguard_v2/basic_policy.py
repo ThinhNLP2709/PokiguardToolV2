@@ -904,6 +904,7 @@ class BasicPolicyEngine:
             raise ValueError("support_cards must be bool")
         # D-C1..D-C5 (03/12/2026): Suy luận may use one listed support card per turn (default off).
         self._support_cards = support_cards and galaxy_reasoning
+        self._boss_scope = None
         self._g4_reasoning = galaxy_reasoning
         self._g4_budget_ms = g4_reasoning_budget_ms
         self._g4_trace = None
@@ -1109,6 +1110,13 @@ class BasicPolicyEngine:
             # A support card spends no turn (D-C1): re-read, then the turn continues.
             requires_state_reread=action is PolicyAction.EVOLVE or support_card,
         )
+
+    def set_boss_scope(self, scope) -> None:
+        """Lobby-known boss position (ANCIENT_OR_LATER / BEFORE_ANCIENT / None = unknown, both cards)."""
+        self._boss_scope = scope if scope in ("ANCIENT_OR_LATER", "BEFORE_ANCIENT") else None
+        for planner in (self._cycle_planner, self._burst_planner, self._glank_planner):
+            if planner is not None:
+                planner.boss_scope = self._boss_scope
 
     @staticmethod
     def _sword_rank(value: MoveEvaluation) -> tuple[object, ...]:
@@ -2347,7 +2355,11 @@ class BasicPolicyEngine:
                 diet = diet_the_an_threat(dict(mana=getattr(boss_actor, "mana", None),
                     rage=getattr(boss_actor, "power", None), attack=getattr(boss_actor, "attack", None)),
                     state.board.cells) if boss_actor is not None else None
-                diet_ready = diet is not None and diet["readiness"] in ("READY", "POSSIBLE")
+                # Diệt Thế Ấn from Ancient Island on, the default Chưởng before it (lobby scope).
+                diet_ready = (self._boss_scope != "BEFORE_ANCIENT" and diet is not None
+                              and diet["readiness"] in ("READY", "POSSIBLE"))
+                if self._boss_scope == "ANCIENT_OR_LATER":
+                    threat = None
                 bounds = [threat["damage_if_cast"]["high"] if threat is not None
                           and threat["readiness"] != "NOT_READY" else None,
                           diet["damage_if_cast"]["low"] if diet_ready else None]
